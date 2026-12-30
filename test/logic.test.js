@@ -111,6 +111,13 @@ test('Suche nach Kennung, Name, Ort und Koordinaten', () => {
   assert.equal(L.searchFields(fields, 'e').length, 0);
   assert.deepEqual(L.parseCoords('48.53611, 9.43694'), { lat: 48.53611, lon: 9.43694 });
   assert.equal(L.parseCoords('EDSG'), null);
+  assert.deepEqual(L.parseCoords('48,536 9,437'), { lat: 48.536, lon: 9.437 });
+  assert.deepEqual(L.parseCoords('48,536, 9,437'), { lat: 48.536, lon: 9.437 });
+  assert.equal(L.parseCoords('48,53'), null);
+  // Flugplätze vor Heliports, deutsche Städtenamen
+  const city = [['EDXH', 'München Klinik Heliport', 48.1, 11.5, 'H', 500, 'DE', 'München'], ['EDDM', 'Munich Airport', 48.35, 11.8, 'L', 450, 'DE', 'Munich']];
+  assert.equal(L.searchFields(city, 'München')[0][0], 'EDDM');
+  assert.equal(L.searchFields(city, 'Münch')[0][0], 'EDDM');
 });
 
 test('Export: XCTrack, GPX, KML, CUP', () => {
@@ -134,4 +141,48 @@ test('Geländeprofil: höchstens so viele Punkte wie erlaubt', () => {
   const s = L.samplePath(pts, 100);
   assert.equal(s.length, 100);
   near(s[0].lat, 48.5, 1e-9); near(s[99].lat, 48.5, 1e-6); near(s[99].at, L.totalDistance(pts), 0.1);
+});
+
+test('Vorschläge nur über der Geländegrenze und mit sicherem Wind', () => {
+  const calm = { ground: 600, gust: null, surface: null, levels: [{ z: 610, u: 0, v: 0 }, { z: 3000, u: 0, v: 0 }] };
+  const pts = L.routePoints(start, [north], false);
+  const r = L.compareHeights({ pts, profile: calm, startElev: 360, airspeed: 40, thermal: null, floor: 900 });
+  assert.equal(r.fastest.amsl, 910);
+  assert.ok(r.calmest.amsl >= 900);
+  assert.ok(r.rows[0].low && r.rows[0].unsure);
+  const none = L.compareHeights({ pts, profile: calm, startElev: 360, airspeed: 40, thermal: null, floor: 2000 });
+  assert.equal(none.fastest, null);
+  assert.equal(none.calmest, null);
+});
+
+test('Thermik begrenzt das Urteil nach unten', () => {
+  assert.equal(L.calmLevel(9.6, { w: 1.2, blh: 800 }, 300), 1);
+  assert.equal(L.calmLevel(5, { w: 2.1, blh: 800 }, 300), 2);
+  assert.equal(L.calmLevel(5, { w: 2.1, blh: 800 }, 900), 0);
+});
+
+test('Böen: höherer der beiden Stundenwerte', () => {
+  assert.equal(L.profileAt(forecast, (t0 + 600) * 1000).gust, 19);
+  assert.equal(L.surfaceAt(forecast, (t0 + 600) * 1000).gust, 19);
+});
+
+test('Sonnenauf- und -untergang in Stuttgart', () => {
+  const utc = ms => new Date(ms).getUTCHours() * 60 + new Date(ms).getUTCMinutes();
+  const w = L.sunTimes(Date.UTC(2026, 11, 30, 11), 48.78, 9.18);
+  near(utc(w.rise), 7 * 60 + 17, 4); near(utc(w.set), 15 * 60 + 37, 4);
+  assert.ok(w.dawn < w.rise && w.dusk > w.set);
+  const s = L.sunTimes(Date.UTC(2027, 5, 21, 11), 48.78, 9.18);
+  near(utc(s.rise), 3 * 60 + 20, 4); near(utc(s.set), 19 * 60 + 31, 4);
+});
+
+test('Höhenkacheln: Lage und Farbwerte', () => {
+  assert.deepEqual([L.tilePixel(48.53611, 9.43694, 11).x, L.tilePixel(48.53611, 9.43694, 11).y], [1077, 707]);
+  assert.equal(L.terrarium(130, 188, 0), 700);
+});
+
+test('Fehlermeldung nennt den Grund', () => {
+  assert.match(L.loadError({ status: 429, reason: 'Hourly API request limit exceeded.' }, true), /Abruflimit von Open-Meteo pro Stunde/);
+  assert.equal(L.loadError(new TypeError('Failed to fetch'), false), 'Kein Netz.');
+  assert.match(L.loadError({ status: 503 }, true), /HTTP 503/);
+  assert.match(L.loadError(new TypeError('Failed to fetch'), true), /nicht erreichbar/);
 });

@@ -38,11 +38,11 @@
   const totalDistance = pts => legs(pts).reduce((s, l) => s + l.dist, 0);
 
   // Punkte in gleichmäßigem Abstand entlang der Route (für das Geländeprofil)
-  function samplePath(pts, max) {
+  function samplePath(pts, max, step = 150) {
     const ls = legs(pts), total = ls.reduce((s, l) => s + l.dist, 0);
     if (!pts.length) return [];
     if (!total) return [{ lat: pts[0].lat, lon: pts[0].lon, at: 0 }];
-    const n = Math.min(max, Math.max(2, Math.ceil(total / 150) + 1));
+    const n = Math.min(max, Math.max(2, Math.ceil(total / step) + 1));
     const out = [];
     let leg = 0, before = 0;
     for (let k = 0; k < n; k++) {
@@ -60,6 +60,30 @@
     return { lat: (Math.min(...lats) + Math.max(...lats)) / 2, lon: (Math.min(...lons) + Math.max(...lons)) / 2 };
   }
 
+  // ---------- Gelände ----------
+  // Lage eines Punkts in den Höhenkacheln (Web-Mercator, 256 Pixel je Kachel)
+  function tilePixel(lat, lon, zoom) {
+    const n = 2 ** zoom, s = Math.sin(Math.max(-85, Math.min(85, lat)) * RAD);
+    const fx = (((lon + 180) / 360) % 1 + 1) % 1 * n;
+    const fy = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n;
+    const x = Math.floor(fx), y = Math.floor(fy);
+    return { x, y, px: Math.min(255, Math.floor((fx - x) * 256)), py: Math.min(255, Math.floor((fy - y) * 256)) };
+  }
+  // Höhe in Metern aus den Farbwerten im Format "terrarium"
+  const terrarium = (r, g, b) => r * 256 + g + b / 256 - 32768;
+
+  // Warum die Abfrage gescheitert ist, in Worten; online = was der Browser über das Netz weiß
+  function loadError(e, online) {
+    if (e && e.status === 429) {
+      const span = /minutely/i.test(e.reason) ? 'pro Minute' : /hourly/i.test(e.reason) ? 'pro Stunde' : /daily/i.test(e.reason) ? 'pro Tag' : '';
+      return `Abruflimit von Open-Meteo${span ? ' ' + span : ''} erreicht. Versuche es später noch einmal.`;
+    }
+    if (online === false) return 'Kein Netz.';
+    if (e && e.status) return `Open-Meteo meldet einen Fehler (HTTP ${e.status}).`;
+    if (e && e.name === 'AbortError') return 'Open-Meteo antwortet nicht (Zeitüberschreitung).';
+    return 'Open-Meteo ist nicht erreichbar (Verbindung fehlgeschlagen oder blockiert).';
+  }
+
   // ---------- Wind ----------
   // Geschwindigkeit in km/h, Richtung = woher der Wind kommt
   const toVec = (speed, dir) => ({ u: -speed * Math.sin(dir * RAD), v: -speed * Math.cos(dir * RAD) });
@@ -69,9 +93,9 @@
   const NEAR = [10, 80, 120, 180]; // Höhen über Modellgrund
   const PRESSURE = [1000, 975, 950, 925, 900, 850, 800, 700];
 
-  // Windprofil zur Zeit t (ms, UTC) aus der Open-Meteo-Antwort, Höhen über Meer
-  function profileAt(fc, t) {
-    const h = fc.hourly, times = h.time;
+  // Zugriff auf die Stundenwerte zur Zeit t (ms, UTC); null außerhalb der Vorhersage
+  function hourly(fc, t) {
+    const h = fc && fc.hourly, times = h && h.time;
     const sec = t / 1000;
     if (!times || !times.length || sec < times[0] || sec > times[times.length - 1]) return null;
     let i = 0;
@@ -89,6 +113,19 @@
       if (f >= 1) return b;
       return a && b ? mix(a, b, f) : (a || b);
     };
+    // Böen sind der Höchstwert der vorangegangenen Stunde: nicht mitteln, den größeren Wert nehmen
+    const gust = () => {
+      const v = [f < 1 ? h.wind_gusts_10m && h.wind_gusts_10m[i] : null, h.wind_gusts_10m && h.wind_gusts_10m[i + 1]].filter(x => x != null);
+      return v.length ? Math.max(...v) : null;
+    };
+    return { val, vec, gust };
+  }
+
+  // Windprofil zur Zeit t aus der Open-Meteo-Antwort, Höhen über Meer
+  function profileAt(fc, t) {
+    const at = hourly(fc, t);
+    if (!at) return null;
+    const { val, vec } = at;
     const ground = fc.elevation || 0;
     const levels = [];
     for (const z of NEAR) {
@@ -104,8 +141,19 @@
     upper.sort((a, b) => a.z - b.z);
     levels.push(...upper);
     if (!levels.length) return null;
-    return { levels, ground, gust: val('wind_gusts_10m'), surface: vec('wind_speed_10m', 'wind_direction_10m') };
+    return { levels, ground, gust: at.gust(), surface: vec('wind_speed_10m', 'wind_direction_10m') };
   }
+
+  // Bodenwind und Böen an einem einzelnen Ort
+  function surfaceAt(fc, t) {
+    const at = hourly(fc, t);
+    if (!at) return null;
+    const w = at.vec('wind_speed_10m', 'wind_direction_10m'), gust = at.gust();
+    return w || gust != null ? { wind: w ? fromVec(w) : null, gust } : null;
+  }
+
+  // Liegt die Höhe unter dem Modellboden am Abfragepunkt, gibt es dort keinen passenden Wind
+  const windUnsure = (profile, z) => z < profile.ground + 10;
 
   // Wind in einer Höhe über Meer; außerhalb des Profils gilt die nächste Stufe
   function windAt(profile, z) {
@@ -198,48 +246,95 @@
 
   const calmClass = score => score < 10 ? 0 : score < 20 ? 1 : 2; // ruhig, mäßig, unruhig
 
-  // Alle Höhen durchrechnen und die schnellste und die ruhigste wählen
+  // Spürbare Thermik ist nie "ruhig": ab 1 m/s mindestens mäßig, ab 2 m/s unruhig
+  function calmLevel(score, thermal, agl) {
+    const floor = !thermal || agl >= thermal.blh ? 0 : thermal.w >= 2 ? 2 : thermal.w >= 1 ? 1 : 0;
+    return Math.max(calmClass(score), floor);
+  }
+
+  // Alle Höhen durchrechnen und die schnellste und die ruhigste wählen.
+  // floor = tiefste vorschlagbare Höhe über Meer (Gelände plus Sicherheitsabstand)
   function compareHeights(opts) {
-    const { pts, profile, startElev, airspeed, thermal, min = 100, max = 1000, step = 50 } = opts;
+    const { pts, profile, startElev, airspeed, thermal, floor = -Infinity, min = 100, max = 1000, step = 50 } = opts;
     const rows = [];
     for (let agl = min; agl <= max; agl += step) {
-      const r = roughness(profile, startElev, agl, thermal);
-      rows.push({ agl, amsl: startElev + agl, wind: r.wind, hours: pts.length > 1 ? flight(pts, airspeed, r.wind).hours : null, rough: r.score });
+      const amsl = startElev + agl, r = roughness(profile, startElev, agl, thermal);
+      rows.push({ agl, amsl, wind: r.wind, hours: pts.length > 1 ? flight(pts, airspeed, r.wind).hours : null, rough: r.score,
+        calm: calmLevel(r.score, thermal, agl), low: amsl < floor, unsure: windUnsure(profile, amsl) });
     }
-    const flyable = rows.filter(r => r.hours != null);
+    const usable = rows.filter(r => !r.low && !r.unsure);
+    const flyable = usable.filter(r => r.hours != null);
     const fastest = flyable.length ? flyable.reduce((a, b) => b.hours < a.hours - 1 / 120 ? b : a) : null; // unter 30 s Gewinn bleibt man tiefer
     // Als ruhigste Höhe nur ab 150 m über Start, und nur wenn die Strecke dort fliegbar ist
-    const calmPool = rows.filter(r => r.agl >= 150 && (pts.length < 2 || r.hours != null));
-    const calmest = calmPool.length ? calmPool.reduce((a, b) => b.rough < a.rough - 0.5 ? b : a) : null;
+    const calmPool = usable.filter(r => r.agl >= 150 && (pts.length < 2 || r.hours != null));
+    const calmest = calmPool.length ? calmPool.reduce((a, b) => b.calm < a.calm || (b.calm === a.calm && b.rough < a.rough - 0.5) ? b : a) : null;
     return { rows, fastest, calmest };
+  }
+
+  // ---------- Sonne ----------
+  // Auf- und Untergang sowie bürgerliche Dämmerung (ms, UTC) für den Tag um die Mittagszeit t
+  function sunTimes(t, lat, lon) {
+    const J2000 = 2451545, J0 = 0.0009, lw = -lon * RAD, phi = lat * RAD;
+    const d = t / 86400000 - 0.5 + 2440588 - J2000;
+    const n = Math.round(d - J0 - lw / (2 * Math.PI));
+    const ds = J0 + lw / (2 * Math.PI) + n;
+    const M = RAD * (357.5291 + 0.98560028 * ds);
+    const C = RAD * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M));
+    const lambda = M + C + RAD * 102.9372 + Math.PI;
+    const dec = Math.asin(Math.sin(lambda) * Math.sin(RAD * 23.4397));
+    const transit = x => J2000 + x + 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * lambda);
+    const noon = transit(ds), ms = j => (j + 0.5 - 2440588) * 86400000;
+    const pair = alt => {
+      const cos = (Math.sin(alt * RAD) - Math.sin(phi) * Math.sin(dec)) / (Math.cos(phi) * Math.cos(dec));
+      if (cos < -1 || cos > 1) return [null, null]; // Mitternachtssonne oder Polarnacht
+      const set = transit(J0 + (Math.acos(cos) + lw) / (2 * Math.PI) + n);
+      return [ms(noon - (set - noon)), ms(set)];
+    };
+    const [rise, set] = pair(-0.833), [dawn, dusk] = pair(-6);
+    return { rise, set, dawn, dusk };
   }
 
   // ---------- Suche ----------
   const fold = s => String(s || '').toLowerCase().replace(/ß/g, 'ss').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-  // Eingaben wie "48.53611, 9.43694"
+  // Eingaben wie "48.53611, 9.43694" oder "48,536 9,437"; je mindestens zwei Nachkommastellen
   function parseCoords(text) {
-    const m = String(text).trim().match(/^(-?\d{1,2}(?:\.\d+)?)\s*[,; ]\s*(-?\d{1,3}(?:\.\d+)?)$/);
+    const m = String(text).trim().match(/^(-?\d{1,2}[.,]\d{2,})(?:\s*[,;]\s*|\s+)(-?\d{1,3}[.,]\d{2,})$/);
     if (!m) return null;
-    const lat = Number(m[1]), lon = Number(m[2]);
+    const lat = Number(m[1].replace(',', '.')), lon = Number(m[2].replace(',', '.'));
     return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
   }
 
-  // Plätze im Format [Kennung, Name, lat, lon, Typ, Höhe, Land, Ort]
-  function searchFields(fields, query, limit = 8) {
+  // Deutsche Namen für Städte, die in den Daten anders heißen
+  const ALIASES = {
+    muenchen: 'munich', koeln: 'cologne', nuernberg: 'nuremberg', hannover: 'hanover', wien: 'vienna', zuerich: 'zurich', genf: 'geneva',
+    mailand: 'milan', rom: 'rome', venedig: 'venice', florenz: 'florence', neapel: 'naples', prag: 'prague', warschau: 'warsaw',
+    krakau: 'krakow', breslau: 'wroclaw', danzig: 'gdansk', kopenhagen: 'copenhagen', bruessel: 'brussels', antwerpen: 'antwerp',
+    luettich: 'liege', luxemburg: 'luxembourg', strassburg: 'strasbourg', nizza: 'nice', lissabon: 'lisbon', athen: 'athens',
+    belgrad: 'belgrade', bukarest: 'bucharest', laibach: 'ljubljana', pressburg: 'bratislava', moskau: 'moscow', goeteborg: 'gothenburg'
+  };
+  const TYPE_ORDER = 'LMSGHO';
+
+  // Plätze im Format [Kennung, Name, lat, lon, Typ, Höhe, Land, Ort]; types = in den Einstellungen gewählte Arten
+  function searchFields(fields, query, limit = 8, types = null) {
     const q = fold(query).trim();
     if (q.length < 2) return [];
+    const terms = [q];
+    for (const [german, other] of Object.entries(ALIASES)) if (german === q || (q.length >= 4 && german.startsWith(q))) terms.push(other);
     const hits = [];
     for (const f of fields) {
       const code = fold(f[0]), name = fold(f[1]), town = fold(f[7]);
       let rank = null;
       if (code === q) rank = 0;
       else if (code.startsWith(q)) rank = 1;
-      else if (town.startsWith(q) || name.startsWith(q)) rank = 2;
-      else if (name.includes(q) || town.includes(q)) rank = 3;
-      if (rank != null) hits.push([rank, f[6] === 'DE' ? 0 : 1, f]);
+      else if (terms.some(t => town.startsWith(t) || name.startsWith(t))) rank = 2;
+      else if (terms.some(t => name.includes(t) || town.includes(t))) rank = 3;
+      if (rank == null) continue;
+      // Flugplätze vor Heliports und abgewählten Arten
+      const minor = f[4] === 'H' || f[4] === 'O' || (types && !types.includes(f[4])) ? 1 : 0;
+      hits.push([rank, minor, f[6] === 'DE' ? 0 : 1, TYPE_ORDER.indexOf(f[4]), f]);
     }
-    return hits.sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, limit).map(h => h[2]);
+    return hits.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3]).slice(0, limit).map(h => h[4]);
   }
 
   // ---------- Export ----------
@@ -302,7 +397,7 @@
 
   const api = {
     distance, bearing, routePoints, legs, totalDistance, samplePath, center,
-    toVec, fromVec, profileAt, windAt, PRESSURE, NEAR,
+    toVec, fromVec, profileAt, surfaceAt, windAt, windUnsure, PRESSURE, NEAR, tilePixel, terrarium, loadError, sunTimes, calmLevel,
     groundSpeed, tailwind, flight, fuel, thermalStrength, thermalAt, roughness, calmClass, compareHeights,
     fold, parseCoords, searchFields, named, toXctsk, toGpx, toKml, toCup, cupAngle
   };

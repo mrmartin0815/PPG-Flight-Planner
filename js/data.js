@@ -1,4 +1,4 @@
-// Netz und Speicher. Winddaten und Gelände kommen von Open-Meteo, Flugplätze aus data/airfields.json.
+// Netz und Speicher. Winddaten kommen von Open-Meteo, das Gelände aus den AWS Terrain Tiles, Flugplätze aus data/airfields.json.
 (function () {
   'use strict';
   const API = 'https://api.open-meteo.com/v1';
@@ -23,7 +23,10 @@
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
     try {
       const r = await fetch(url, { signal: ctl.signal });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
+      if (!r.ok) {
+        const body = await r.json().catch(() => null);
+        throw Object.assign(new Error('HTTP ' + r.status), { status: r.status, reason: body && body.reason });
+      }
       return await r.json();
     } finally { clearTimeout(timer); }
   }
@@ -50,11 +53,50 @@
     return { wind, thermal, loaded: Date.now() };
   });
 
-  // Geländehöhe in Metern über Meer für bis zu 100 Punkte
-  const elevations = points => {
-    const lat = points.map(p => p.lat.toFixed(5)).join(','), lon = points.map(p => p.lon.toFixed(5)).join(',');
-    return cached(`e${lat};${lon}`, 24 * 3600e3, async () => (await json(`${API}/elevation?latitude=${lat}&longitude=${lon}`)).elevation);
-  };
+  // Bodenwind und Böen am Startplatz
+  const surface = (p, model) => cached(`s${model},${p.lat.toFixed(2)},${p.lon.toFixed(2)}`, 30 * 60e3,
+    () => json(forecastUrl(p, model, ['wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m'])));
+
+  // Geländehöhen aus den freien "Terrain Tiles" bei AWS: Bildkacheln, deren Farben die Höhe enthalten.
+  // Anders als eine Abfrage je Punkt zählt das gegen kein Kontingent.
+  const TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium';
+  const ZOOM = 11; // etwa 50 m je Pixel in Mitteleuropa
+  const tiles = new Map();
+
+  async function loadTile(x, y) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
+    try {
+      const r = await fetch(`${TILES}/${ZOOM}/${x}/${y}.png`, { signal: ctl.signal });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      // Farbwerte unverändert lesen, sonst stimmen die Höhen nicht
+      const image = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 256;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(image, 0, 0);
+      const rgba = ctx.getImageData(0, 0, 256, 256).data, heights = new Int16Array(65536);
+      for (let i = 0; i < 65536; i++) heights[i] = Math.round(Logic.terrarium(rgba[4 * i], rgba[4 * i + 1], rgba[4 * i + 2]));
+      return heights;
+    } finally { clearTimeout(timer); }
+  }
+
+  function tile(x, y) {
+    const key = x + '/' + y;
+    let t = tiles.get(key);
+    if (!t) {
+      t = loadTile(x, y);
+      tiles.set(key, t);
+      t.catch(() => tiles.delete(key));
+      if (tiles.size > 120) tiles.delete(tiles.keys().next().value);
+    }
+    return t;
+  }
+
+  // Geländehöhe in Metern über Meer für beliebig viele Punkte
+  const elevations = points => Promise.all(points.map(p => {
+    const at = Logic.tilePixel(p.lat, p.lon, ZOOM);
+    return tile(at.x, at.y).then(h => h[at.py * 256 + at.px]);
+  }));
 
   const airfields = () => cached('airfields', Infinity, () => json('data/airfields.json'));
 
@@ -66,5 +108,5 @@
     set(key, value) { try { localStorage.setItem('ppg.' + key, JSON.stringify(value)); return true; } catch { return false; } }
   };
 
-  window.Data = { MODELS, weather, elevations, airfields, store, DAYS };
+  window.Data = { MODELS, weather, surface, elevations, airfields, store, DAYS };
 })();

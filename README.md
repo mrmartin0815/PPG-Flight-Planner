@@ -8,7 +8,7 @@ Routenplanung für Paramotorflüge: eine PWA in reinem HTML, CSS und JavaScript,
 - Route per Touch oder Maus: Punkte setzen, verschieben, löschen, dazwischen einfügen, zurück zum Start
 - Flugzeit mit Trimmer langsam und schnell, Gegen- und Rückenwind je Abschnitt
 - Abflugtag und -zeit, Höhenvergleich mit kürzester Flugzeit und ruhigster Luft
-- Benzinbedarf mit Reserve, Warnung bei zu wenig Sprit oder zu wenig Abstand zum Gelände
+- Benzinbedarf mit Reserve, Warnung bei zu wenig Sprit oder wenn das Gelände die Flughöhe erreicht
 - Export als XCTrack (`.xctsk`), GPX, KML und CUP
 - Motorschirme, Favoriten und Routen werden nur auf dem Gerät gespeichert
 - Infoseite zu Bedienung, Annahmen, Grenzen und Datenquellen (im `<template id="info-page">` in `index.html`, bei Änderungen an der Rechnung mitpflegen)
@@ -35,7 +35,7 @@ Vor jeder Veröffentlichung die Version erhöhen: `VERSION` in `js/app.js` und `
 
 ## Daten
 
-Wind und Gelände: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, frei nur für nicht-kommerzielle Nutzung), Wind wahlweise von DWD ICON, ECMWF IFS, Météo-France, NOAA GFS oder UK Met Office; Thermik von NOAA GFS.
+Gelände: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen, AWS; Quellen auf der Infoseite). Wind: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, frei nur für nicht-kommerzielle Nutzung), Wind wahlweise von DWD ICON, ECMWF IFS, Météo-France, NOAA GFS oder UK Met Office; Thermik von NOAA GFS.
 Flugplätze: OurAirports (gemeinfrei). Karten: OpenStreetMap, OpenTopoMap, Esri World Imagery. Kartenbibliothek: Leaflet (BSD-2, siehe `vendor/leaflet/LICENSE`).
 
 **Nur eine Planungshilfe, alle Angaben ohne Gewähr.**

@@ -9,7 +9,7 @@ import pathlib
 import re
 import sys
 
-GRASS = re.compile(r"gras|turf|grs|soil|dirt|earth|sod", re.I)
+GRASS = re.compile(r"gras|turf|grs|soil|dirt|earth|sod|^\s*(g|gre)\s*$", re.I)
 # Europa samt Randgebieten; OurAirports führt Zypern und die Türkei teils unter Asien.
 EXTRA = {"CY", "TR", "GE"}
 
