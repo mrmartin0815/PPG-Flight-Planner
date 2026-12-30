@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.52'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.53'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -1136,7 +1136,7 @@
       labelFold();
     });
     const section = (title, ...content) => {
-      const id = 'set ' + title, box = el('details', { class: 'fold' }, el('summary', {}, title), ...content);
+      const id = 'set ' + title, box = el('details', { class: 'fold' }, el('summary', {}, tileIcon(title), el('span', {}, title)), ...content);
       box.open = folds[id] !== false;
       box.addEventListener('toggle', () => {
         labelFold();
@@ -1266,6 +1266,29 @@
   const PLACE = 'M12 21s7-6.1 7-11.5a7 7 0 0 0-14 0C5 14.9 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z';
   const DOWNLOAD = 'M12 4v11M8 11l4 4 4-4M5 19h14';
   const TRASH = 'M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v5M14 11v5';
+  // Eigene Symbole vor den Überschriften: in der Leiste nach Kachel, in den Einstellungen nach Titel
+  const WING = 'M3 10c2.500-6 15.500-6 18 0-3-2-15-2-18 0zM4 9.500 12 19.500M20 9.500 12 19.500M9 8.700 12 19.500M15 8.700 12 19.500';
+  const HILL = 'M3 19l6-10 4 6 2.500-3.500L21 19z';
+  const ICONS = {
+    'warn-box': 'M12 4 2.8 20h18.4zM12 10.5v4M12 17.2v.01',
+    'when-box': 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18zM12 7v5l3.500 2',
+    'wing-box': WING,
+    profile: HILL,
+    'wind-card': 'M3 8h10a2.500 2.500 0 1 0-2.500-2.500M3 12h15a2.800 2.800 0 1 1-2.800 2.800M3 16h7a2.300 2.300 0 1 1-2.300 2.300',
+    legs: 'M6 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 19h8a3.500 3.500 0 0 0 0-7H8a3.500 3.500 0 0 1 0-7h8',
+    suggest: 'M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4',
+    heights: 'M4 5h16v14H4zM4 10h16M4 14.500h16M11 5v14',
+    'Favoriten': 'M12 3.500l2.600 5.400 5.900.800-4.300 4.100 1.100 5.900-5.300-2.900-5.300 2.900 1.100-5.900L3.500 9.700l5.900-.8z',
+    'Einheiten': 'M3 16 16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2',
+    'Motorschirme (Schirm + Motor)': WING,
+    'Warngrenzen': 'M4 7h10M18 7h2M16 5v4M4 17h2M10 17h10M8 15v4',
+    'Wettermodell': 'M7 18a4 4 0 0 1-.400-8 5.500 5.500 0 0 1 10.700 1A3.500 3.500 0 0 1 17 18z',
+    'Gelände': HILL,
+    'Flugplätze auf der Karte': 'M12 21s7-6.100 7-11.500a7 7 0 0 0-14 0C5 14.900 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',
+    'Daten': 'M5 6c0-1.700 3.100-3 7-3s7 1.300 7 3-3.100 3-7 3-7-1.300-7-3zM5 6v12c0 1.700 3.100 3 7 3s7-1.300 7-3V6M5 12c0 1.700 3.100 3 7 3s7-1.300 7-3'
+  };
+  const tileIcon = key => el('i', { class: 'ficon' }, lineIcon(ICONS[key]));
+
   function lineIcon(d, cls) {
     const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
     for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: cls ? 'currentColor' : 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: cls || '' })) svg.setAttribute(k, v);
@@ -1402,6 +1425,7 @@
   // Kacheln auf- und zuklappen; das Gerät merkt sich den Stand
   const folds = store.get('folds', {});
   for (const box of tiles()) {
+    box.querySelector('summary').prepend(tileIcon(box.id));
     if (box.id in folds) box.open = folds[box.id];
     box.addEventListener('toggle', () => {
       labelFold();

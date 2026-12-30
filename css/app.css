@@ -136,10 +136,12 @@ details{padding:0 16px}
 .fold-all button{min-height:34px;padding:0 8px;border-radius:var(--r-ctl);font-size:14px;font-weight:600;color:var(--accent)}
 details.fold[open]{padding-bottom:14px}
 .fold>:last-child,#warnings>:last-child,#optimum>:last-child{margin-bottom:0}
-.fold>summary>span{min-width:0}
-.fold-info{margin-left:8px;font-size:13px;font-weight:400;color:var(--sub)}
-.fold:not([open]) #height-info{display:block;margin:0;line-height:1.3}
-.fold[open] .fold-info{display:none}
+.ficon{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--accent-soft);color:var(--accent)}
+.ficon svg{width:20px;height:20px}
+.ficon+span{flex:1;min-width:0;line-height:1.3;padding:6px 0;margin-left:4px}
+/* zugeklappt steht die Auswahl unter der Überschrift */
+.fold-info{display:block;font-size:13px;font-weight:400;color:var(--sub)}
+.fold-info:empty,.fold[open] .fold-info{display:none}
 #optimum .card{background:var(--bg);box-shadow:none}
 #optimum .card .btn{background:var(--card)}
 summary{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:50px;font-weight:600;cursor:pointer;list-style:none}
