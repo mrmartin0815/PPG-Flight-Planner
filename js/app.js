@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.19'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.20'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -260,15 +260,27 @@
 
   const icon = (cls, text, size) => L.divIcon({ className: '', html: `<div class="${cls}">${text}</div>`, iconSize: [size, size] });
 
+  // Mitte eines Abschnitts, so wie er auf der Karte gezeichnet ist
+  const midpoint = (a, b) => map.layerPointToLatLng(map.latLngToLayerPoint([a.lat, a.lon]).add(map.latLngToLayerPoint([b.lat, b.lon])).divideBy(2));
+
   function drawRoute() {
     routeLayer.clearLayers();
     if (!route.start) return;
     const all = pts();
     const line = all.map(p => [p.lat, p.lon]);
+    const lines = [], mids = []; // werden beim Ziehen mitbewegt
     if (all.length > 1) {
-      L.polyline(line, { color: '#fff', weight: 8, opacity: 0.9, interactive: false }).addTo(routeLayer);
-      L.polyline(line, { color: '#d6006c', weight: 4, interactive: false }).addTo(routeLayer);
+      lines.push(L.polyline(line, { color: '#fff', weight: 8, opacity: 0.9, interactive: false }).addTo(routeLayer));
+      lines.push(L.polyline(line, { color: '#d6006c', weight: 4, interactive: false }).addTo(routeLayer));
     }
+    // Vorschau während des Ziehens: Linie, „+“-Griffe und Strecke folgen dem Punkt
+    const preview = (start, points) => {
+      const now = Logic.routePoints(start, points, route.closed);
+      lines.forEach(l => l.setLatLngs(now.map(p => [p.lat, p.lon])));
+      mids.forEach(({ marker, i }) => marker.setLatLng(midpoint(now[i], now[i + 1])));
+      if (now.length > 1) $('#k-dist').textContent = km(Logic.totalDistance(now));
+    };
+    const dragged = m => { const q = m.getLatLng(); return { lat: q.lat, lon: q.lng }; };
     for (let i = 0; i + 1 < all.length; i++) {
       const a = all[i], b = all[i + 1];
       // breite unsichtbare Linie: Antippen fügt an dieser Stelle einen Punkt ein
@@ -276,19 +288,22 @@
         .on('click', e => tap(e, () => insertPoint(i, { lat: e.latlng.lat, lon: e.latlng.lng }))).addTo(routeLayer);
       const pa = map.latLngToLayerPoint([a.lat, a.lon]), pb = map.latLngToLayerPoint([b.lat, b.lon]);
       if (pa.distanceTo(pb) > 80) {
-        const mid = map.layerPointToLatLng(pa.add(pb).divideBy(2));
+        const mid = midpoint(a, b);
         // nicht ziehbar: wer hier zieht, will meist die Karte verschieben
-        L.marker(mid, { icon: icon('mid-handle', '', 34), keyboard: false, title: 'Punkt einfügen' }).addTo(routeLayer)
+        const handle = L.marker(mid, { icon: icon('mid-handle', '', 34), keyboard: false, title: 'Punkt einfügen' }).addTo(routeLayer)
           .on('click', () => insertPoint(i, { lat: mid.lat, lon: mid.lng }));
+        mids.push({ marker: handle, i });
       }
     }
     route.points.forEach((p, i) => {
       const m = L.marker([p.lat, p.lon], { icon: icon('pin' + (selected === i ? ' sel' : ''), i + 1, 30), draggable: true, zIndexOffset: 500, title: `Punkt ${i + 1}` }).addTo(routeLayer);
-      m.on('dragend', () => { const q = m.getLatLng(); edit(() => { route.points[i] = { lat: q.lat, lon: q.lng }; }); });
+      m.on('drag', () => preview(route.start, route.points.map((x, k) => k === i ? dragged(m) : x)));
+      m.on('dragend', () => { const q = dragged(m); edit(() => { route.points[i] = q; }); });
       m.on('click', () => pointMenu(i));
     });
     const s = L.marker([route.start.lat, route.start.lon], { icon: icon('pin start', 'S', 34), draggable: true, zIndexOffset: 900, title: 'Startplatz' }).addTo(routeLayer);
-    s.on('dragend', () => { const q = s.getLatLng(); setStart({ lat: q.lat, lon: q.lng }); });
+    s.on('drag', () => preview(dragged(s), route.points));
+    s.on('dragend', () => setStart(dragged(s)));
     s.on('click', startMenu);
   }
 
