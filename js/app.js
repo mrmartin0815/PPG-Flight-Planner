@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.34'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.35'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -709,9 +709,11 @@
 
   function renderWarnings(all, fc, fo, fuelC, fuelO, wind, profile, base) {
     const list = [];
-    const add = (cls, text) => list.push(el('div', { class: 'note ' + cls }, text));
+    let count = 0; // nur echte Warnungen, keine Hinweise zum Stand der Prüfung
+    const note = (cls, ...content) => list.push(el('div', { class: 'note ' + cls }, ...content));
+    const add = (cls, text) => { count++; note(cls, text); };
     const w = wing();
-    if (!w) add('warn', 'Lege in den Einstellungen einen Motorschirm an.');
+    if (!w) note('warn', 'Lege in den Einstellungen einen Motorschirm an.');
     if (fc && fc.hours == null) add('bad', fo && fo.hours != null ? 'Mit Trimmer langsam ist die Route bei diesem Wind nicht fliegbar.' : 'Der Wind ist zu stark: Die Route ist so nicht fliegbar.');
     for (const [f, label] of [[fuelC, 'Trimmer langsam'], [fuelO, 'Trimmer schnell']]) {
       if (!f || !f.tank) continue;
@@ -719,9 +721,9 @@
       else if (f.state === 'reserve') add('warn', `Reserve wird angegriffen (${label}): Nach der Landung bleiben ${num(f.left)} L.`);
     }
     if (groundState === 'error') {
-      list.push(el('div', { class: 'note bad' }, useTerrain ? 'Geländehöhe nicht verfügbar: Der Abstand zum Boden ist nicht geprüft. ' : 'Höhe des Startplatzes nicht verfügbar. ',
-        el('button', { class: 'btn small', onclick: () => { loadEnvironment(); render(); } }, 'Erneut versuchen')));
-    } else if (groundState === 'loading' && useTerrain) add('warn', 'Gelände wird geprüft …');
+      note('bad', useTerrain ? 'Geländehöhe nicht verfügbar: Der Abstand zum Boden ist nicht geprüft. ' : 'Höhe des Startplatzes nicht verfügbar. ',
+        el('button', { class: 'btn small', onclick: () => { loadEnvironment(); render(); } }, 'Erneut versuchen'));
+    } else if (groundState === 'loading' && useTerrain) note('warn', 'Gelände wird geprüft …');
     // Kleinster Abstand zum Gelände als reine Zahl; gewarnt wird erst ab Bodenhöhe
     let clearance = '';
     if (terrain && base != null) {
@@ -738,7 +740,36 @@
       else if (s.rise != null && (dep < s.rise || end > s.set)) add('warn', dep < s.rise ? `Abflug vor Sonnenaufgang (${clock(s.rise)}).` : `Landung etwa ${clock(end)}, nach Sonnenuntergang (${clock(s.set)}).`);
     }
     if (!nilWind) weatherWarnings(add, wind, profile, base);
-    $('#warnings').replaceChildren(...list);
+    if (!route.start) { $('#warnings').replaceChildren(...list); return; }
+    const open = unchecked(all, w, wind, profile, base);
+    // „Keine Warnungen“ in Grün nur, wenn wirklich alles geprüft wurde
+    if (!count) list.push(open.length ? el('p', { class: 'sub' }, 'Keine Warnungen bei dem, was geprüft wurde.')
+      : el('div', { class: 'note c0' }, 'Keine Warnungen nach deinen Warngrenzen.'));
+    if (open.length) list.push(el('p', { class: 'sub' }, `Nicht geprüft: ${open.join('; ')}.`));
+    // Die Farbe der Anzahl richtet sich nach der schwersten Meldung
+    const tag = count ? el('span', { class: 'tag ' + (list.some(n => n.classList.contains('bad')) ? 'c2' : 'c1') }, String(count)) : '';
+    $('#warnings').replaceChildren(el('div', { class: 'card' }, el('h3', {}, 'Warnungen ', tag), ...list));
+  }
+
+  // Was die Warnungen gerade nicht abdecken, jeweils mit dem Grund
+  function unchecked(all, w, wind, profile, base) {
+    const open = [];
+    if (all.length < 2) open.push('Flugzeit und Benzin (noch keine Wegpunkte)');
+    else if (!w) open.push('Flugzeit und Benzin (kein Motorschirm)');
+    else if (!w.tank) open.push('Benzinvorrat (kein Tankinhalt eingetragen)');
+    if (nilWind) open.push('Wind, Böen, Scherwind, Thermik und Tageslicht (Nullwind)');
+    else if (!profile) open.push(`Wind, Böen, Scherwind und Thermik (${wxState === 'loading' || wxState === 'idle' ? 'Wetter lädt' : 'keine Wetterdaten'})`);
+    else {
+      const g = startSurface(profile), missing = [];
+      if (!g || !g.wind) missing.push('Bodenwind');
+      if (!g || g.gust == null) missing.push('Böen');
+      if (!wind) missing.push('Höhenwind');
+      if (!(wx.thermal && Logic.thermalAt(wx.thermal, departure()))) missing.push('Thermik');
+      if (missing.length) open.push(`${missing.join(', ')} (keine Daten)`);
+    }
+    if (!useTerrain) open.push('Gelände entlang der Route (in den Einstellungen ausgeschaltet)');
+    else if (!terrain || base == null) open.push(`Gelände (${groundState === 'loading' ? 'lädt' : 'nicht verfügbar'})`);
+    return open;
   }
 
   // Wind, Böen, Scherung und Thermik gegen die eigenen Grenzen (Einstellungen), alles zur Abflugzeit
@@ -1170,7 +1201,9 @@
     part.addEventListener('pointerup', release);
     part.addEventListener('pointercancel', release);
   }
-  // Wischen soll nicht zusätzlich als Antippen eines Knopfs zählen
+  // Wischen soll nicht zusätzlich als Antippen eines Knopfs zählen.
+  // Auf ein Wischen folgt oft kein Klick: Die nächste Berührung fängt wieder neu an.
+  $('#sheet').addEventListener('pointerdown', () => { swiped = false; }, true);
   $('#sheet').addEventListener('click', e => { if (swiped) { swiped = false; e.stopPropagation(); e.preventDefault(); } }, true);
   // Im geöffneten Bereich: ganz oben angekommen, zieht Wischen nach unten den Bereich zu
   let pull = null;
