@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.66'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.67'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -623,7 +623,7 @@
     box.hidden = !rangeOn;
     rangeLayer.clearLayers();
     rangeArea = [];
-    if (!rangeOn) return;
+    if (!rangeOn) { showRangeInfo(false); return; }
     document.querySelectorAll('#range-mode button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.mode === 'back') === rangeBack));
     const rows = [], text = $('#range-text'), note = $('#range-note');
     const missing = !w ? 'Lege in den Einstellungen einen Motorschirm an.'
@@ -631,12 +631,15 @@
         : !nilWind && !wind ? (wxState === 'loading' || wxState === 'idle' || groundState === 'loading' ? 'Winddaten werden geladen …' : 'Keine Winddaten für diese Zeit. Mit „Nullwind“ siehst du die Reichweite ohne Wind.')
           : '';
     if (!missing) {
+      // Langsam breit und hellblau, schnell schmal, dunkel und gestrichelt darüber:
+      // so bleiben beide erkennbar, auch wenn sie fast aufeinander liegen
       const line = (latlngs, dash) => {
         // weiße Unterlage, damit die Linie auch auf dem Satellitenbild zu sehen ist
-        L.polygon(latlngs, { interactive: false, color: '#fff', weight: 6, opacity: .8, fill: false }).addTo(rangeLayer);
-        L.polygon(latlngs, { interactive: false, color: '#0b5a8a', weight: 3, dashArray: dash, fillOpacity: dash ? 0 : .07 }).addTo(rangeLayer);
+        if (!dash) L.polygon(latlngs, { interactive: false, color: '#fff', weight: 10, opacity: .85, fill: false }).addTo(rangeLayer);
+        L.polygon(latlngs, dash ? { interactive: false, color: '#10263a', weight: 2.5, dashArray: dash, fill: false }
+          : { interactive: false, color: '#2f9fe0', weight: 7, fillOpacity: .07 }).addTo(rangeLayer);
       };
-      for (const [label, speed, burn, dash] of [['Trimmer langsam', w.closed, w.burn, null], ['Trimmer schnell', w.open, w.burnOpen || w.burn, '8 8']]) {
+      for (const [label, speed, burn, dash] of [['Trimmer langsam', w.closed, w.burn, null], ['Trimmer schnell', w.open, w.burnOpen || w.burn, '7 9']]) {
         const hours = w.tank / burn - reserveMin / 60;
         const r = Logic.range(speed, nilWind ? null : wind, hours, rangeBack);
         let value;
@@ -655,9 +658,16 @@
     }
     text.replaceChildren(...(missing ? [el('div', {}, missing)] : rows));
     const even = rangeBack && !nilWind && wind?.speed > 0 && rangeArea.length ? 'Rücken- und Gegenwind gleichen sich teilweise aus, deshalb liegt der Start in der Mitte. ' : '';
-    note.textContent = missing ? '' : even + (nilWind ? 'Ohne Wind gerechnet (Nullwind). ' : (Logic.windUnsure(profile, base + height) ? 'Wind in dieser Höhe unsicher. ' : '')
-      + `Schätzung mit einem Wind für das ganze Gebiet: ${fmtHeight(base + height)} AMSL zur Abflugzeit. `)
+    // Am Handy steht nur „Schätzung“ im Feld, die Erklärung kommt auf Antippen
+    $('#range-info').hidden = !!missing;
+    $('#range-warn').textContent = missing ? '' : nilWind ? 'Ohne Wind gerechnet (Nullwind).' : Logic.windUnsure(profile, base + height) ? 'Wind in dieser Höhe unsicher.' : '';
+    note.textContent = missing ? '' : even + (nilWind ? '' : `Schätzung mit einem Wind für das ganze Gebiet: ${fmtHeight(base + height)} AMSL zur Abflugzeit. `)
       + 'Reserve abgezogen, geplante Route nicht. Ohne Gelände und Lufträume.';
+  }
+
+  function showRangeInfo(open) {
+    $('#range-box').classList.toggle('info', open);
+    $('#range-info').setAttribute('aria-expanded', open);
   }
 
   function renderWind(all, wind, profile) {
@@ -1527,7 +1537,11 @@
     const k = Math.min(1, (map.getSize().y - 80) / (top + bottom));
     top *= k;
     bottom *= k;
+    // Am Handy ist wenig Platz: Zwischenstufen beim Maßstab, damit die Fläche ihn wirklich nutzt
+    const snap = map.options.zoomSnap;
+    if (points && !wide) map.options.zoomSnap = 0.25;
     map.fitBounds(all, { paddingTopLeft: [left + 30, top], paddingBottomRight: [30, bottom], maxZoom: 14 });
+    map.options.zoomSnap = snap;
   }
 
   // ---------- Bedienung ----------
@@ -1539,10 +1553,12 @@
   // Beim Einschalten und beim Wechsel der Art die ganze Fläche zeigen, sonst bleibt der Ausschnitt
   const fitRange = () => { if (rangeArea.length) fitRoute(rangeArea); };
   $('#btn-range').addEventListener('click', () => { rangeOn = !rangeOn; map.closePopup(); render(); if (rangeOn) { setSheet(false); fitRange(); } });
+  $('#range-info').addEventListener('click', () => showRangeInfo(!$('#range-box').classList.contains('info')));
   $('#range-mode').addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
     rangeBack = b.dataset.mode === 'back';
+    showRangeInfo(false);
     render();
     fitRange();
   });

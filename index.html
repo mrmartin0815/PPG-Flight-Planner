@@ -30,11 +30,18 @@
   <button id="version" title="Geladene Version. Antippen lädt die App neu."></button>
   </div>
   <div id="range-box" hidden>
-    <div class="seg mode" id="range-mode" role="group" aria-label="Art der Reichweite">
-      <button data-mode="back" aria-pressed="true">Hin und zurück</button>
-      <button data-mode="one" aria-pressed="false">Nur hin</button>
+    <div id="range-head">
+      <div class="seg mode" id="range-mode" role="group" aria-label="Art der Reichweite">
+        <button data-mode="back" aria-pressed="true">Hin und zurück</button>
+        <button data-mode="one" aria-pressed="false">Nur hin</button>
+      </div>
+      <button id="range-info" type="button" aria-expanded="false" aria-controls="range-note">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.500v.01"/></svg>
+        <span>Schätzung</span>
+      </button>
     </div>
     <div id="range-text" role="status"></div>
+    <p id="range-warn" class="sub"></p>
     <p id="range-note" class="sub"></p>
   </div>
 </div>
@@ -328,8 +335,9 @@
   <p class="sub">Geländedaten im Einzelnen: Europa: erstellt mit Daten und Informationen von Copernicus, finanziert von der Europäischen Union (EU-DEM). Österreich: © offene Daten Österreichs, Digitales Geländemodell (DGM). Norwegen: © Kartverket. Großbritannien: © Environment Agency copyright and/or database right 2015. All rights reserved. Nördlich von 60°: ArcticDEM, erstellt aus Bildern von DigitalGlobe, Inc., gefördert durch die National Science Foundation (1043681, 1559691, 1542736). Weitere: SRTM und GMTED2010 mit Dank an den U.S. Geological Survey, ETOPO1 von der U.S. National Oceanic and Atmospheric Administration.</p>
 </template>
 
-<template id="info-new" data-version="1.66">
+<template id="info-new" data-version="1.67">
   <ul>
+    <li><b>Reichweite am Handy:</b> kleines Feld, die ganze Fläche im Bild, die beiden Linien besser unterscheidbar.</li>
     <li><b>Teilen per E-Mail:</b> Das Bild kommt jetzt mit, am Handy über „Teilen“, am PC durch Einfügen.</li>
     <li><b>Teilen:</b> Das Kartenbild ist wieder quadratisch und zeigt mehr von der Umgebung.</li>
     <li><b>Am PC:</b> Die Leiste schwebt abgerundet über der Karte, die Suche steht darüber.</li>

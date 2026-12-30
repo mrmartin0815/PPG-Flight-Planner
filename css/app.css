@@ -50,15 +50,30 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;width:2
 #range-box .seg button{flex:1;min-height:36px}
 #range-text{font-size:14px}
 #range-text>div{display:flex;align-items:center;gap:8px;min-height:24px}
-#range-text i{flex:none;width:22px;border-top:3px solid var(--accent)}
-#range-text i.dash{border-top-style:dashed}
+#range-text i{flex:none;width:22px;border-top:5px solid #2f9fe0}
+#range-text i.dash{border-top:3px dashed #10263a}
 #range-text span{flex:1;white-space:nowrap}
 #range-text b{text-align:right}
-#range-note{margin:4px 0 0;font-size:12px;line-height:1.35}
-@media (max-height:600px){#range-note{display:none}}
+#range-note,#range-warn{margin:4px 0 0;font-size:12px;line-height:1.35}
+#range-info,#range-warn:empty{display:none}
+/* am Handy klein: Werte nebeneinander, die Erklärung hinter „Schätzung“ */
+@media (max-width:819px){
+  #range-head{display:flex;gap:6px;margin-bottom:4px}
+  #range-head .seg{flex:1;margin:0}
+  #range-head .seg button{padding:0 6px;font-size:13px;white-space:nowrap}
+  #range-info:not([hidden]){display:flex;flex:none;align-items:center;gap:4px;min-height:36px;padding:0 2px;border:0;background:none;color:var(--accent);font:inherit;font-size:12px;font-weight:700}
+  #range-info svg{width:18px;height:18px}
+  #range-text{display:flex;flex-wrap:wrap;gap:2px 10px}
+  #range-text>div{display:grid;grid-template-columns:auto 1fr;align-content:center;column-gap:6px;row-gap:0;flex:1 1 140px;min-height:36px;line-height:1.25}
+  #range-text>div>span{font-size:12px;color:var(--sub)}
+  #range-text>div>b{grid-column:2;text-align:left;font-size:15px}
+  #range-text>div>:not(i,span,b){grid-column:1/-1}
+  #range-box:not(.info) #range-note{display:none}
+}
+@media (min-width:820px) and (max-height:600px){#range-note{display:none}}
 /* quer am Handy: neben die Kartenwahl, sonst verdeckt die untere Leiste die Anzeige */
 @media (max-width:819px) and (max-height:500px){
-  #range-box{position:absolute;top:56px;left:360px;width:250px;padding:4px 8px}
+  #range-box{position:absolute;top:56px;left:360px;width:264px;padding:4px 8px}
   #range-box .seg{margin-bottom:2px}
   #range-box .seg button{min-height:30px;padding:0 4px;font-size:12px;white-space:nowrap}
 }
