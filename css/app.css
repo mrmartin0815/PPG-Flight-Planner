@@ -119,7 +119,6 @@ a{color:var(--accent)}
 .note.warn{background:var(--y);color:var(--yi)}
 .note p{margin:0}
 .note p+p{margin-top:8px}
-#warnings:not(:empty){margin-bottom:10px}
 #wind-now>b{font-size:16px}
 #nowind:not(:empty),#wind-now:not([hidden])~#fuel-detail:not(:empty){border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
 #wind-now[hidden]~#fuel-detail{margin-top:0}
@@ -133,6 +132,16 @@ a{color:var(--accent)}
 .opt .btn{grid-area:2/2/4/3;align-self:center}
 .aside{margin:-2px 4px 12px}
 details{padding:0 16px}
+.fold-all{display:flex;justify-content:flex-end;margin:0 4px 4px}
+.fold-all button{min-height:34px;padding:0 8px;border-radius:var(--r-ctl);font-size:14px;font-weight:600;color:var(--accent)}
+details.fold[open]{padding-bottom:14px}
+.fold>:last-child,#warnings>:last-child,#optimum>:last-child{margin-bottom:0}
+.fold>summary>span{min-width:0}
+.fold-info{margin-left:8px;font-size:13px;font-weight:400;color:var(--sub)}
+#wing-info{display:block;margin:0;line-height:1.3}
+.fold[open] .fold-info{display:none}
+#optimum .card{background:var(--bg);box-shadow:none}
+#optimum .card .btn{background:var(--card)}
 summary{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:50px;font-weight:600;cursor:pointer;list-style:none}
 summary::-webkit-details-marker{display:none}
 summary::after{content:'';flex:none;width:20px;height:20px;background:var(--chevron) 50%/contain no-repeat;transition:transform .2s}

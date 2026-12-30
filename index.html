@@ -87,9 +87,14 @@
     </button>
   </div>
   <div id="body">
-    <div id="warnings"></div>
+    <div class="fold-all"><button id="btn-fold" type="button">Alle zuklappen</button></div>
+    <details class="fold" id="warn-box" open hidden>
+      <summary><span>Warnungen <span class="tag" id="warn-count" hidden></span></span></summary>
+      <div id="warnings"></div>
+    </details>
 
-    <div class="card">
+    <details class="fold" id="wing-box" open>
+      <summary><span>Motorschirm und Flughöhe <small class="fold-info" id="wing-info"></small></span></summary>
     <label class="field">Motorschirm
       <select id="wing"></select>
     </label>
@@ -99,15 +104,17 @@
       <input id="height" type="range" min="100" max="1000" step="50">
       <p id="clearance" class="sub"></p>
     </div>
-    </div>
+    </details>
 
-    <div class="card" id="profile" hidden>
-      <div class="row"><b>Höhenprofil</b><span class="legend"><i class="k-flight"></i>Flughöhe <i class="k-ground"></i><span id="profile-unit">Gelände (m AMSL)</span></span></div>
+    <details class="fold" id="profile" open hidden>
+      <summary>Höhenprofil</summary>
+      <div class="row"><span class="legend"><i class="k-flight"></i>Flughöhe <i class="k-ground"></i><span id="profile-unit">Gelände (m AMSL)</span></span></div>
       <div id="profile-chart"></div>
       <p id="profile-read" class="sub" aria-live="polite"></p>
-    </div>
+    </details>
 
-    <div class="card">
+    <details class="fold" id="when-box" open>
+      <summary><span>Abflug <small class="fold-info" id="when-info"></small></span></summary>
     <div class="seg mode" id="weather-mode" role="group" aria-label="Rechnen mit Wetter oder Nullwind">
       <button data-mode="weather" aria-pressed="true">Mit Wetter</button>
       <button data-mode="nil" aria-pressed="false">Nullwind</button>
@@ -119,20 +126,24 @@
       <button id="btn-now" class="btn">Jetzt</button>
     </div>
     <p id="sun" class="sub"></p>
-    </div>
+    </details>
 
-    <div class="card" id="wind-card">
+    <details class="fold" id="wind-card" open>
+      <summary id="wind-title">Wind und Benzin</summary>
       <div id="wind-now">Setze zuerst einen Startplatz.</div>
       <div id="nowind" class="sub"></div>
       <div id="fuel-detail" class="sub"></div>
-    </div>
+    </details>
 
     <details id="legs">
       <summary id="legs-title">Abschnitte mit Gegen- und Rückenwind</summary>
       <div id="leg-table"></div>
     </details>
 
-    <div id="optimum"></div>
+    <details class="fold" id="suggest" open hidden>
+      <summary>Höhenvorschläge</summary>
+      <div id="optimum"></div>
+    </details>
 
     <details id="heights">
       <summary>Alle Höhen vergleichen</summary>

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.48'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.49'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -559,6 +559,11 @@
     $('#k-note').hidden = !note;
     for (const id of ['#departure', '#sun', '#wind-now', '#nowind']) $(id).hidden = nilWind;
     $('#wind-card').hidden = nilWind && !(fuelC || fuelO);
+    $('#wind-title').textContent = nilWind ? 'Benzin' : 'Wind und Benzin';
+    // Zugeklappte Kacheln sagen in der Überschrift, was gewählt ist
+    $('#wing-info').textContent = `${w ? w.name + ' · ' : ''}${fmtHeight(height)} über Start`;
+    const day = $('#day').selectedOptions[0];
+    $('#when-info').textContent = nilWind ? 'Nullwind' : day ? `${day.textContent}, ${clock(departure())}` : '';
     $('#legs-title').textContent = nilWind ? 'Abschnitte' : 'Abschnitte mit Gegen- und Rückenwind';
     document.querySelectorAll('#weather-mode button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.mode === 'nil') === nilWind));
     $('#k-closed').classList.toggle('warn', !!fc && fc.hours == null);
@@ -584,6 +589,8 @@
     renderWarnings(all, fc, fo, fuelC, fuelO, wind, profile, base);
     renderOptimum(all, w, profile, base);
     renderRange(w, wind, profile, base);
+    // Welche Kacheln es gibt, hängt von der Route ab
+    $('#btn-fold').textContent = document.querySelector('#body > details:not([hidden]):not([open])') ? 'Alle aufklappen' : 'Alle zuklappen';
   }
 
   // Wie weit man vom Startplatz mit dem Tank ohne die Reserve kommt
@@ -814,15 +821,19 @@
       else if (s.rise != null && (dep < s.rise || end > s.set)) add('warn', dep < s.rise ? `Abflug vor Sonnenaufgang (${clock(s.rise)}).` : `Landung etwa ${clock(end)}, nach Sonnenuntergang (${clock(s.set)}).`);
     }
     if (!nilWind) weatherWarnings(add, wind, profile, base);
-    if (!route.start) { $('#warnings').replaceChildren(...list); return; }
+    const badge = $('#warn-count');
+    badge.hidden = !count;
+    // Die Farbe der Anzahl richtet sich nach der schwersten Meldung
+    badge.className = 'tag ' + (list.some(n => n.classList.contains('bad')) ? 'c2' : 'c1');
+    badge.textContent = count;
+    if (!route.start) { $('#warnings').replaceChildren(...list); $('#warn-box').hidden = !list.length; return; }
     const open = unchecked(all, w, wind, profile, base);
     // „Keine Warnungen“ in Grün nur, wenn wirklich alles geprüft wurde
     if (!count) list.push(open.length ? el('p', { class: 'sub' }, 'Keine Warnungen bei dem, was geprüft wurde.')
       : el('div', { class: 'note c0' }, 'Keine Warnungen nach deinen Warngrenzen.'));
     if (open.length) list.push(el('p', { class: 'sub' }, `Nicht geprüft: ${open.join('; ')}.`));
-    // Die Farbe der Anzahl richtet sich nach der schwersten Meldung
-    const tag = count ? el('span', { class: 'tag ' + (list.some(n => n.classList.contains('bad')) ? 'c2' : 'c1') }, String(count)) : '';
-    $('#warnings').replaceChildren(el('div', { class: 'card' }, el('h3', {}, 'Warnungen ', tag), ...list));
+    $('#warnings').replaceChildren(...list);
+    $('#warn-box').hidden = false;
   }
 
   // Was die Warnungen gerade nicht abdecken, jeweils mit dem Grund
@@ -896,6 +907,7 @@
     box.replaceChildren();
     table.replaceChildren();
     $('#heights').hidden = !(profile && base != null && w);
+    $('#suggest').hidden = $('#heights').hidden;
     if ($('#heights').hidden) return;
     const thermal = wx.thermal ? Logic.thermalAt(wx.thermal, departure()) : null;
     // Vorschläge nur mit geprüftem Gelände und nur mit genug Abstand zum höchsten Punkt
@@ -1353,6 +1365,28 @@
   $('#body').addEventListener('touchend', releasePull);
   $('#body').addEventListener('touchcancel', releasePull);
 
+  // Ein Knopf für alle: Ist eine sichtbare Kachel zu, klappt er auf, sonst zu
+  const tiles = () => [...document.querySelectorAll('#body > details')];
+  const anyFolded = () => tiles().some(b => !b.hidden && !b.open);
+  const labelFold = () => { $('#btn-fold').textContent = anyFolded() ? 'Alle aufklappen' : 'Alle zuklappen'; };
+  $('#btn-fold').addEventListener('click', () => {
+    const open = anyFolded();
+    for (const box of tiles()) box.open = open;
+    labelFold();
+  });
+  // Kacheln auf- und zuklappen; das Gerät merkt sich den Stand
+  const folds = store.get('folds', {});
+  for (const box of tiles()) {
+    if (box.id in folds) box.open = folds[box.id];
+    box.addEventListener('toggle', () => {
+      labelFold();
+      if (folds[box.id] === box.open) return;
+      folds[box.id] = box.open;
+      store.set('folds', folds);
+      // Das Höhenprofil kennt seine Breite erst, wenn es sichtbar ist
+      if (box.id === 'profile') { if (!box.open) profileAt = null; render(); }
+    });
+  }
   $('#btn-close').addEventListener('click', () => { map.closePopup(); edit(() => { route.closed = !route.closed; }); });
   $('#btn-undo').addEventListener('click', undo);
   $('#btn-export').addEventListener('click', exportDialog);
