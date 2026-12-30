@@ -6,6 +6,12 @@ const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg || ''}
 const start = { lat: 48.5, lon: 9.4 };
 const north = { lat: 48.6, lon: 9.4 };
 
+test('Angezeigte Version passt zum Zwischenspeicher', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  assert.equal(read('js/app.js').match(/VERSION = '([^']+)'/)[1], read('sw.js').match(/NAME = 'ppg-([^']+)'/)[1]);
+});
+
 test('Entfernung, Kurs und geschlossene Route', () => {
   near(L.distance(start, north), 11119, 20);
   near(L.bearing(start, north), 0, 0.01);

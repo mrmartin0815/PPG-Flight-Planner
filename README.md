@@ -23,7 +23,7 @@ Dann `http://localhost:8000` öffnen. Tests: `node --test test/*.test.js`
 `airports.csv` und `runways.csv` von [OurAirports](https://github.com/davidmegginson/ourairports-data) laden, dann
 `python3 tools/build-airfields.py airports.csv runways.csv`.
 
-Nach Änderungen an den App-Dateien in `sw.js` die Versionsnummer `NAME` erhöhen.
+Vor jeder Veröffentlichung die Version erhöhen: `VERSION` in `js/app.js` und `NAME` in `sw.js` (ein Test prüft, dass beide passen).
 
 ## Noch offen
 

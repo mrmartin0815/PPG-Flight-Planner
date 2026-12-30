@@ -2,6 +2,7 @@
 (function () {
   'use strict';
 
+  const VERSION = '1.6'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -115,16 +116,71 @@
   // Ort in die Mitte des sichtbaren Kartenteils rücken (neben Seitenleiste bzw. über dem unteren Bereich)
   function centerOn(p, zoom) {
     const wide = innerWidth >= 820;
-    const left = wide ? $('#sheet').offsetWidth : 0, bottom = wide ? 0 : $('#sheet').offsetHeight;
+    const left = wide ? $('#sheet').offsetWidth : 0;
+    // Höhe des eingeklappten Bereichs (er kann gerade noch nach unten gleiten)
+    const bottom = wide ? 0 : $('#summary').offsetHeight + $('#actions').offsetHeight;
     const top = $('#top').getBoundingClientRect().bottom;
     const at = map.project([p.lat, p.lon], zoom).subtract([left / 2, (top - bottom) / 2]);
     // ohne Animation: ein gleich folgendes Popup würde sie sonst abbrechen
     map.setView(map.unproject(at, zoom), zoom, { animate: false });
   }
 
+  // Höhe, die der aufgeklappte Inhalt einnehmen würde
+  function fullHeight() {
+    const sheet = $('#sheet'), body = $('#body'), was = sheet.classList.contains('open'), height = body.style.height;
+    body.style.transition = 'none';
+    sheet.classList.add('open');
+    body.style.height = '';
+    const full = body.offsetHeight;
+    sheet.classList.toggle('open', was);
+    body.style.height = height;
+    void body.offsetHeight;
+    body.style.transition = '';
+    return full;
+  }
+
+  // Weich auf- oder zuklappen, ausgehend von der aktuellen Höhe
+  let settle = null;
   function setSheet(open) {
-    $('#sheet').classList.toggle('open', open);
+    const sheet = $('#sheet'), body = $('#body');
+    const from = body.offsetHeight, to = open ? fullHeight() : 0;
+    clearTimeout(settle);
+    body.style.transition = 'none';
+    body.style.height = from + 'px';
+    sheet.classList.toggle('open', open);
     $('#summary').setAttribute('aria-expanded', open);
+    void body.offsetHeight; // Ausgangshöhe übernehmen, erst dann animieren
+    body.style.transition = '';
+    body.style.height = to + 'px';
+    settle = setTimeout(() => { body.style.height = ''; }, 320);
+  }
+
+  // Der Bereich folgt dem Finger und rastet beim Loslassen ein
+  function startDrag(y) {
+    const body = $('#body'), from = body.offsetHeight, full = fullHeight();
+    clearTimeout(settle);
+    $('#sheet').classList.add('dragging');
+    body.style.height = from + 'px';
+    const wasOpen = $('#sheet').classList.contains('open');
+    let last = y;
+    const trail = [{ y, t: performance.now() }]; // Positionen der letzten 100 ms für den Schwung
+    return {
+      move(now) {
+        const t = performance.now();
+        last = now;
+        trail.push({ y: now, t });
+        while (trail.length > 2 && t - trail[0].t > 100) trail.shift();
+        body.style.height = Math.min(full, Math.max(0, from - (now - y))) + 'px';
+      },
+      end() {
+        const first = trail[0], dt = performance.now() - first.t;
+        const speed = dt > 0 && dt < 200 ? (last - first.y) / dt : 0, way = last - y;
+        // Schwung entscheidet, sonst eine deutliche Strecke, sonst zurück in die alte Stellung
+        const open = Math.abs(speed) > 0.3 ? speed < 0 : Math.abs(way) > 60 ? way < 0 : wasOpen;
+        $('#sheet').classList.remove('dragging');
+        setSheet(open);
+      }
+    };
   }
 
   // Popup zu einem Flugplatz, Favoriten oder Suchtreffer
@@ -371,7 +427,8 @@
     $('#height').value = height;
     $('#height-v').textContent = `${height} m` + (base != null ? ` = ${Math.round(base + height)} m AMSL` : '');
     $('#btn-close').disabled = !route.points.length;
-    $('#btn-close').textContent = route.closed ? 'Rückweg entfernen' : 'Zurück zum Start';
+    $('#btn-close').setAttribute('aria-pressed', route.closed);
+    $('#btn-close').title = route.closed ? 'Rückweg zum Start entfernen' : 'Route zurück zum Startplatz schließen';
     $('#btn-undo').disabled = !history.length;
     $('#btn-export').disabled = !has;
     $('#btn-clear').disabled = !route.start;
@@ -679,7 +736,7 @@
   function routesDialog() {
     const [ln, name] = field('Aktuelle Route speichern als', { class: 'text', value: defaultName(), maxlength: '60' });
     const status = el('p', { class: 'sub', role: 'status' });
-    openDialog('Meine Routen',
+    openDialog('Speichern / Laden',
       route.start && el('form', {
         onsubmit: e => {
           e.preventDefault();
@@ -720,31 +777,50 @@
   $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { const first = $('#results button'); if (first) first.click(); } });
   $('#summary').addEventListener('click', () => setSheet(!$('#sheet').classList.contains('open')));
 
-  // Unteren Bereich mit Wischgeste hoch- und herunterziehen (nur im schmalen Layout sichtbar wirksam)
+  // Unteren Bereich mit dem Finger hoch- und herunterziehen (nur im schmalen Layout)
   let swipe = null, swiped = false;
   for (const part of [$('#summary'), $('#actions')]) {
-    part.addEventListener('pointerdown', e => { swipe = { y: e.clientY, id: e.pointerId }; swiped = false; });
+    part.addEventListener('pointerdown', e => { swipe = { y: e.clientY, id: e.pointerId, drag: null }; swiped = false; });
     part.addEventListener('pointermove', e => {
-      if (!swipe || e.pointerId !== swipe.id || swiped || innerWidth >= 820) return;
-      const dy = e.clientY - swipe.y;
-      if (Math.abs(dy) > 30) { swiped = true; setSheet(dy < 0); }
+      if (!swipe || e.pointerId !== swipe.id || innerWidth >= 820) return;
+      if (!swipe.drag) {
+        if (Math.abs(e.clientY - swipe.y) < 10) return;
+        swiped = true;
+        swipe.drag = startDrag(swipe.y);
+        try { e.target.setPointerCapture(e.pointerId); } catch { /* Zeiger schon weg */ }
+      }
+      swipe.drag.move(e.clientY);
     });
-    part.addEventListener('pointerup', () => { swipe = null; });
-    part.addEventListener('pointercancel', () => { swipe = null; });
+    const release = e => {
+      if (!swipe || e.pointerId !== swipe.id) return;
+      if (swipe.drag) swipe.drag.end();
+      swipe = null;
+    };
+    part.addEventListener('pointerup', release);
+    part.addEventListener('pointercancel', release);
   }
   // Wischen soll nicht zusätzlich als Antippen eines Knopfs zählen
   $('#sheet').addEventListener('click', e => { if (swiped) { swiped = false; e.stopPropagation(); e.preventDefault(); } }, true);
-  // Im geöffneten Bereich: ganz oben angekommen, schließt Wischen nach unten
+  // Im geöffneten Bereich: ganz oben angekommen, zieht Wischen nach unten den Bereich zu
   let pull = null;
   $('#body').addEventListener('touchstart', e => {
-    pull = $('#body').scrollTop <= 0 && e.target.type !== 'range' ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+    pull = innerWidth < 820 && $('#body').scrollTop <= 0 && e.target.type !== 'range' ? { x: e.touches[0].clientX, y: e.touches[0].clientY, drag: null } : null;
   }, { passive: true });
-  $('#body').addEventListener('touchend', e => {
-    if (!pull || innerWidth >= 820) return;
-    const dy = e.changedTouches[0].clientY - pull.y, dx = e.changedTouches[0].clientX - pull.x;
-    pull = null;
-    if (dy > 70 && dy > 2 * Math.abs(dx) && $('#body').scrollTop <= 0) setSheet(false);
-  }, { passive: true });
+  $('#body').addEventListener('touchmove', e => {
+    if (!pull) return;
+    const y = e.touches[0].clientY, dy = y - pull.y, dx = e.touches[0].clientX - pull.x;
+    if (!pull.drag) {
+      if (dy < 0 || Math.abs(dx) > Math.abs(dy)) { if (Math.abs(dx) > 6 || Math.abs(dy) > 6) pull = null; return; }
+      if (e.cancelable) e.preventDefault();
+      if (dy < 10) return;
+      pull.drag = startDrag(pull.y);
+    } else if (e.cancelable) e.preventDefault();
+    pull.drag.move(y);
+  }, { passive: false });
+  const releasePull = () => { if (pull && pull.drag) pull.drag.end(); pull = null; };
+  $('#body').addEventListener('touchend', releasePull);
+  $('#body').addEventListener('touchcancel', releasePull);
+
   $('#btn-close').addEventListener('click', () => { map.closePopup(); edit(() => { route.closed = !route.closed; }); });
   $('#btn-undo').addEventListener('click', undo);
   $('#btn-export').addEventListener('click', exportDialog);
@@ -778,6 +854,8 @@
   for (const id of ['#top', '#sheet']) { L.DomEvent.disableClickPropagation($(id)); L.DomEvent.disableScrollPropagation($(id)); }
 
   // ---------- Start ----------
+  $('#version').textContent = `Version ${VERSION} ↻`;
+  $('#version').addEventListener('click', () => location.reload());
   setLayer(store.get('layer', 'map'));
   fillWings();
   showDeparture((Math.floor(Date.now() / 3600e3) + 1) * 3600e3); // Vorschlag: nächste volle Stunde
