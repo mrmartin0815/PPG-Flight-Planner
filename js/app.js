@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.42'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.43'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -1082,7 +1082,7 @@
           el('span', {}, w.name, el('small', {}, `${speedNum(w.closed)} / ${fmtSpeed(w.open)} · ${num(w.burn)}${w.burnOpen ? ' / ' + num(w.burnOpen) : ''} L/h · Tank ${num(w.tank)} L`)),
           el('button', { class: 'btn small', onclick: () => wingForm(w) }, 'Ändern')))),
         el('div', { class: 'buttons' }, el('button', { class: 'btn small', onclick: () => wingForm() }, '+ Motorschirm')),
-        lr),
+        el('div', { class: 'two' }, lr)),
       section('Warngrenzen',
         limitFields()),
       section('Wettermodell',
