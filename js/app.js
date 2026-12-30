@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.45'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.46'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -833,6 +833,13 @@
     render();
   }
 
+  // Hinweis bei Höhen nah am Gelände; „erreicht“ wie in der Geländewarnung
+  const terrainTag = (x, top) => {
+    if (!x.low) return null;
+    const hit = Math.round(x.amsl - top) <= 0;
+    return el('small', {}, el('span', { class: 'tag ' + (hit ? 'c2' : 'c1') }, hit ? 'Gelände erreicht' : 'nah am Gelände'));
+  };
+
   function renderOptimum(all, w, profile, base) {
     const box = $('#optimum'), table = $('#height-table');
     box.replaceChildren();
@@ -867,10 +874,12 @@
     table.append(el('table', {},
       el('tr', {}, ['Über Start', 'AMSL', 'Wind', has ? 'Dauer' : null, 'Luft'].filter(Boolean).map(t => el('th', {}, t))),
       r.rows.slice().reverse().map(x => el('tr', { 'data-h': String(x.agl), class: [x.agl === height && 'sel', (x.low || x.unsure) && 'low'].filter(Boolean).join(' ') || null, tabindex: '0', onclick: () => setHeight(x.agl), onkeydown: e => { if (e.key === 'Enter') setHeight(x.agl); } },
-        el('td', {}, fmtHeight(x.agl)), el('td', {}, fmtHeight(x.amsl)),
+        el('td', {}, fmtHeight(x.agl), terrainTag(x, top)), el('td', {}, fmtHeight(x.amsl)),
         el('td', {}, `${speedNum(x.wind.speed)} ${dirName(x.wind.dir)} `, arrow(x.wind.dir)),
         has ? el('td', {}, dur(x.hours)) : null,
-        el('td', {}, x.low ? el('span', { class: 'tag c2' }, 'zu tief') : x.unsure ? el('span', { class: 'tag c1' }, 'unsicher') : !thermal && x.calm === 0 ? '–' : calmTag(x.calm))))));
+        el('td', {}, x.unsure ? el('span', { class: 'tag c1' }, 'unsicher') : !thermal && x.calm === 0 ? '–' : calmTag(x.calm))))),
+      el('p', { class: 'sub', style: 'margin:0 0 12px' }, '„Ruhig“, „mäßig“ und „unruhig“ sind eine Schätzung aus Windstärke, Windänderung mit der Höhe, Böen am Boden und Thermik.'
+        + (r.rows.some(x => x.low) ? ` „Nah am Gelände“: weniger als ${fmtHeight(SUGGEST)} über ${useTerrain ? 'dem höchsten Gelände der Route' : 'dem Abflugort'}. „Gelände erreicht“: Das Gelände reicht bis in diese Höhe. Beide Höhen schlägt die App nicht vor.` : '')));
   }
 
   function fillWings() {
