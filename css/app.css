@@ -132,6 +132,9 @@ a{color:var(--accent)}
 .opt .btn{grid-area:2/2/4/3;align-self:center}
 .aside{margin:-2px 4px 12px}
 details{padding:0 16px}
+/* der Vorbehalt soll auffallen: Nachtblau wie die Ergebnisleiste, gelbes Zeichen */
+.disclaimer{display:flex;gap:12px;align-items:flex-start;margin:4px 0 0;padding:14px 16px;border-radius:var(--r-card);background:var(--night);color:#fff;font-size:14px;font-weight:700;line-height:1.4}
+.disclaimer svg{flex:none;width:26px;height:26px;color:#ffc64a}
 .fold-all{display:flex;justify-content:flex-end;margin:0 4px 4px}
 .fold-all button{min-height:34px;padding:0 8px;border-radius:var(--r-ctl);font-size:14px;font-weight:600;color:var(--accent)}
 details.fold[open]{padding-bottom:14px}
