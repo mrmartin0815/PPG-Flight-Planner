@@ -2,9 +2,12 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.33'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.34'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
+
+  // Zahl und Einheit bleiben beim Umbruch in einer Zeile (nur für die Anzeige)
+  const glue = text => text.replace(/(\d) (?=(?:km\/h|km|m\/s|m|L\/h|L|h|min)(?![\p{L}\d]))/gu, '$1\u00a0');
 
   // Kleines DOM-Hilfsmittel. Texte laufen immer über textContent, nie über innerHTML.
   function el(tag, attrs, ...kids) {
@@ -16,7 +19,7 @@
       else if (k in n && typeof v !== 'string') n[k] = v;
       else n.setAttribute(k, v);
     }
-    n.append(...kids.flat().filter(k => k != null && k !== false));
+    n.append(...kids.flat().filter(k => k != null && k !== false).map(k => typeof k === 'string' ? glue(k) : k));
     return n;
   }
 
@@ -71,18 +74,21 @@
   // ---------- Karte ----------
   const view = store.get('view', { lat: 48.6, lon: 9.4, zoom: 9 });
   const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([view.lat, view.lon], view.zoom);
-  // Quellenangabe der Karten: am PC unten rechts, am Handy als kleine Zeile über der unteren Leiste
+  // Maßstab und Quellenangabe der Karten: am PC unten in den Ecken, am Handy klein über der unteren Leiste
   map.attributionControl.setPrefix(false);
+  const scale = L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
   const narrow = matchMedia('(max-width: 819px)');
   function placeAttribution() {
     const line = map.attributionControl.getContainer();
-    if (narrow.matches) $('#sheet').append(line);
-    else map.attributionControl.setPosition('bottomright');
+    if (narrow.matches) $('#map-notes').append(scale.getContainer(), line);
+    else {
+      map.attributionControl.setPosition('bottomright');
+      scale.setPosition('bottomleft');
+    }
   }
   placeAttribution();
   narrow.addEventListener('change', placeAttribution);
   if (matchMedia('(pointer: fine)').matches) L.control.zoom({ position: 'topright' }).addTo(map);
-  L.control.scale({ imperial: false, position: 'topright' }).addTo(map);
 
   const LAYERS = {
     map: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }),
@@ -116,10 +122,11 @@
     }
   }
 
+  const STAR = 'M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.2-5.9 3.2 1.2-6.5L2.5 9.5l6.6-.9z';
   function drawFavs() {
     favLayer.clearLayers();
     for (const f of favs) {
-      L.marker([f.lat, f.lon], { icon: L.divIcon({ className: '', html: '<div class="fav">★</div>', iconSize: [30, 30] }), title: f.title || f.name, keyboard: false })
+      L.marker([f.lat, f.lon], { icon: L.divIcon({ className: '', html: '<div class="fav"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="' + STAR + '"/></svg></div>', iconSize: [30, 30] }), title: f.title || f.name, keyboard: false })
         .on('click', () => showPlace(f)).addTo(favLayer);
     }
   }
@@ -690,14 +697,14 @@
   }
 
   function renderNoWind(all, w) {
-    $('#nowind').textContent = all.length > 1 && w
-      ? `Ohne Wind: ${dur(Logic.flight(all, w.closed, null).hours)} (Trimmer langsam), ${dur(Logic.flight(all, w.open, null).hours)} (schnell)` : '';
+    $('#nowind').textContent = glue(all.length > 1 && w
+      ? `Ohne Wind: ${dur(Logic.flight(all, w.closed, null).hours)} (Trimmer langsam), ${dur(Logic.flight(all, w.open, null).hours)} (schnell)` : '');
   }
 
   function renderFuel(c, o) {
     const line = f => f ? `${num(f.used)} L + ${num(f.reserve)} L Reserve = ${num(f.need)} L` : '–';
-    $('#fuel-detail').textContent = c || o ? `Benzin Trimmer langsam: ${line(c)}. Schnell: ${line(o)}.`
-      + (c && c.tank && o ? ` Tank ${num(c.tank)} L reicht ${dur(c.endurance)} (Trimmer langsam), ${dur(o.endurance)} (schnell).` : '') : '';
+    $('#fuel-detail').textContent = glue(c || o ? `Benzin Trimmer langsam: ${line(c)}. Schnell: ${line(o)}.`
+      + (c && c.tank && o ? ` Tank ${num(c.tank)} L reicht ${dur(c.endurance)} (Trimmer langsam), ${dur(o.endurance)} (schnell).` : '') : '');
   }
 
   function renderWarnings(all, fc, fo, fuelC, fuelO, wind, profile, base) {
@@ -723,7 +730,7 @@
       if (gap <= 0) add('bad', `Das Gelände erreicht deine Flughöhe: ${Math.round(worst.elev)} m AMSL${where}.`);
       else clearance = `Kleinster Abstand zum Gelände: ${gap} m${where} (Gelände ${Math.round(worst.elev)} m AMSL).`;
     }
-    $('#clearance').textContent = !useTerrain && route.start ? 'Gelände entlang der Route nicht geprüft (in den Einstellungen ausgeschaltet).' : clearance;
+    $('#clearance').textContent = !useTerrain && route.start ? 'Gelände entlang der Route nicht geprüft (in den Einstellungen ausgeschaltet).' : glue(clearance);
     if (profile && base != null && Logic.windUnsure(profile, base + height)) add('warn', 'Wind in dieser Höhe unsicher: Die Mitte des Routengebiets liegt höher als deine Flughöhe.');
     if (route.start && !nilWind) {
       const s = sunAtStart(), dep = departure(), end = landing(all, fc, fo, w);
@@ -794,7 +801,7 @@
       el('button', { class: 'btn small', onclick: () => { loadEnvironment(); render(); } }, 'Erneut versuchen')));
     if (top != null && has && r.fastest) box.append(card('Kürzeste Flugzeit (Trimmer langsam)', r.fastest, `${dur(r.fastest.hours)}, ${windText(r.fastest)}`));
     if (top != null && thermal && r.calmest) box.append(card('Ruhigste Luft (Beta, Schätzung)', r.calmest, `${CALM[r.calmest.calm]}, ${windText(r.calmest)}` + (has ? `, ${dur(r.calmest.hours)}` : '')));
-    box.append(el('p', { class: 'sub', style: 'margin:-2px 4px 10px' },
+    box.append(el('p', { class: 'sub aside' },
       thermal && thermal.w > 0.5 ? `Thermik bis etwa ${Math.round(thermal.top)} m AMSL (GFS). ` : '',
       top == null ? '' : useTerrain ? `Vorschläge ab ${Math.ceil(floor)} m AMSL (${SUGGEST} m über dem höchsten Gelände der Route). `
         : `Vorschläge ab ${SUGGEST} m über dem Abflugort. Das Gelände entlang der Route ist nicht berücksichtigt. `,
@@ -817,7 +824,7 @@
 
   // ---------- Suche ----------
   function placeRow(p, detail, onPick) {
-    return el('button', { role: 'option', onclick: () => onPick(p) }, el('span', {}, isFav(p) ? '★' : '✈'), el('span', {}, p.title || p.name, el('small', {}, detail)));
+    return el('button', { role: 'option', onclick: () => onPick(p) }, isFav(p) ? lineIcon(STAR, 'star') : lineIcon(PLACE), el('span', {}, p.title || p.name, el('small', {}, detail)));
   }
   const fieldDetail = f => [f[0], f[7], f[6], TYPES[f[4]]].filter(Boolean).join(' · ');
   function matches(text) {
@@ -933,7 +940,7 @@
       return values[0] <= values[1] && { ...limits, [key]: values };
     }))];
     const single = (key, label) => [el('span', {}, label), input(limits[key], label, v => ({ ...limits, [key]: v })), el('span', {})];
-    const head = (a, b, c) => [el('small', {}, a), el('small', {}, b), el('small', {}, c)];
+    const head = (a, b, c) => [el('small', { class: 'head' }, a), ...[b, c].map(t => el('small', { class: t && 'to-' + (/^grün/.test(t) ? 'g' : /^rot/.test(t) ? 'r' : 'y') }, t))];
     box.append(
       ...head('Wind in km/h', 'grün bis', 'gelb bis'),
       ...pair('ground', 'Bodenwind', ['grün bis', 'gelb bis']), ...pair('gust', 'Böen', ['grün bis', 'gelb bis']),
@@ -949,7 +956,7 @@
     const favList = el('div', { class: 'list' }, favs.map(f => el('div', { class: 'item' },
       el('span', {}, f.title || f.name, el('small', {}, `${f.lat.toFixed(4)}, ${f.lon.toFixed(4)}`)),
       el('button', { class: 'btn small', onclick: () => nameDialog(f.title || f.name, n => { f.name = f.title = n; store.set('favs', favs); drawFavs(); settings(); }) }, 'Name'),
-      el('button', { class: 'btn small', 'aria-label': 'Favorit löschen', onclick: () => { removeFav(f); settings(); } }, '✕'))));
+      el('button', { class: 'btn small icon', 'aria-label': 'Favorit löschen', title: 'Favorit löschen', onclick: () => { removeFav(f); settings(); } }, lineIcon(TRASH)))));
 
     const found = el('div', { class: 'list' });
     const [ls, search] = field('Favorit per Name oder ICAO-Kennung suchen', { class: 'text', type: 'search', autocomplete: 'off' });
@@ -973,47 +980,49 @@
       }
     }, Object.entries(Data.MODELS).map(([id, m]) => el('option', { value: id }, m.name)));
     modelSelect.value = model;
+    const section = (title, ...content) => el('section', { class: 'card' }, el('h3', {}, title), ...content);
     openDialog('Einstellungen',
-      el('h3', {}, 'Motorschirme'),
-      el('div', { class: 'list' }, wings.map(w => el('div', { class: 'item' },
-        el('span', {}, w.name, el('small', {}, `${w.closed} / ${w.open} km/h · ${num(w.burn)}${w.burnOpen ? ' / ' + num(w.burnOpen) : ''} L/h · Tank ${num(w.tank)} L`)),
-        el('button', { class: 'btn small', onclick: () => wingForm(w) }, 'Ändern')))),
-      el('div', { class: 'buttons' }, el('button', { class: 'btn small', onclick: () => wingForm() }, '+ Motorschirm')),
-      lr,
-      el('h3', {}, 'Warngrenzen'),
-      limitFields(),
-      el('h3', {}, 'Wettermodell'),
-      el('label', { class: 'field' }, 'Für Wind und Böen', modelSelect),
-      modelNote,
-      el('h3', {}, 'Gelände'),
-      el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: useTerrain, onchange: e => { useTerrain = e.target.checked; store.set('terrain', useTerrain); update(); } }), 'Gelände entlang der Route laden'),
-      el('p', { class: 'sub' }, 'Aus: Es wird nur die Höhe des Abflugorts geladen, von Open-Meteo zusammen mit dem Wind. Höhenprofil, Geländeabstand und Geländewarnung entfallen.'),
-      el('h3', {}, 'Flugplätze auf der Karte'),
-      Object.entries(TYPES).map(([k, label]) => el('label', { class: 'check' },
-        el('input', { type: 'checkbox', checked: types.includes(k), onchange: e => { types = e.target.checked ? [...types, k] : types.filter(t => t !== k); store.set('types', types); drawFields(); } }), label)),
-      el('p', { class: 'sub' }, 'Die Quelle kennt nicht zu jedem Platz die Piste. Graspisten ohne diese Angabe stehen unter „Kleine Flugplätze“.'),
-      el('h3', {}, 'Favoriten'),
-      favList,
-      ls, found,
-      el('div', { class: 'buttons' },
-        el('button', { class: 'btn', onclick: () => { closeDialog(); tapHandler = p => nameDialog('', n => addFav(p, n)); render(); } }, 'Auf der Karte markieren'),
-        el('button', {
-          class: 'btn', onclick: () => {
-            if (!navigator.geolocation) { locStatus.textContent = 'Dieses Gerät liefert keinen Standort.'; return; }
-            locStatus.textContent = 'Standort wird gesucht …';
-            navigator.geolocation.getCurrentPosition(
-              pos => nameDialog('', n => { const p = { lat: pos.coords.latitude, lon: pos.coords.longitude }; addFav(p, n); setSheet(false); centerOn(p, 13); }),
-              () => { locStatus.textContent = 'Standort nicht verfügbar. Erlaube der App den Zugriff auf den Standort.'; },
-              { enableHighAccuracy: true, timeout: 20000 });
-          }
-        }, 'Aktuellen Standort merken')),
-      locStatus,
-      el('h3', {}, 'Daten'),
-      el('p', { class: 'sub' },
-        'Wind: ', el('a', { href: 'https://open-meteo.com/', target: '_blank', rel: 'noopener' }, 'Open-Meteo'), ' (CC BY 4.0), Modelle wie oben gewählt, Thermik von NOAA GFS. ',
-        'Gelände: Terrain Tiles bei AWS (Quellen auf der Infoseite). ',
-        'Flugplätze: ', el('a', { href: 'https://ourairports.com/data/', target: '_blank', rel: 'noopener' }, 'OurAirports'), ' (gemeinfrei). Karten: OpenStreetMap, OpenTopoMap, Esri. ',
-        'Deine Schirme, Favoriten und Routen bleiben auf diesem Gerät. Wind- und Kartendienste erhalten die Koordinaten, die sie zum Antworten brauchen.'));
+      section('Motorschirme',
+        el('div', { class: 'list' }, wings.map(w => el('div', { class: 'item' },
+          el('span', {}, w.name, el('small', {}, `${w.closed} / ${w.open} km/h · ${num(w.burn)}${w.burnOpen ? ' / ' + num(w.burnOpen) : ''} L/h · Tank ${num(w.tank)} L`)),
+          el('button', { class: 'btn small', onclick: () => wingForm(w) }, 'Ändern')))),
+        el('div', { class: 'buttons' }, el('button', { class: 'btn small', onclick: () => wingForm() }, '+ Motorschirm')),
+        lr),
+      section('Warngrenzen',
+        limitFields()),
+      section('Wettermodell',
+        el('label', { class: 'field' }, 'Für Wind und Böen', modelSelect),
+        modelNote),
+      section('Gelände',
+        el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: useTerrain, onchange: e => { useTerrain = e.target.checked; store.set('terrain', useTerrain); update(); } }), 'Gelände entlang der Route laden'),
+        el('p', { class: 'sub' }, 'Aus: Es wird nur die Höhe des Abflugorts geladen, von Open-Meteo zusammen mit dem Wind. Höhenprofil, Geländeabstand und Geländewarnung entfallen.')),
+      section('Flugplätze auf der Karte',
+        Object.entries(TYPES).map(([k, label]) => el('label', { class: 'check' },
+          el('input', { type: 'checkbox', checked: types.includes(k), onchange: e => { types = e.target.checked ? [...types, k] : types.filter(t => t !== k); store.set('types', types); drawFields(); } }), label)),
+        el('p', { class: 'sub' }, 'Die Quelle kennt nicht zu jedem Platz die Piste. Graspisten ohne diese Angabe stehen unter „Kleine Flugplätze“.')),
+      section('Favoriten',
+        favList,
+        ls, found,
+        el('div', { class: 'buttons' },
+          el('button', { class: 'btn', onclick: () => { closeDialog(); tapHandler = p => nameDialog('', n => addFav(p, n)); render(); } }, 'Auf der Karte markieren'),
+          el('button', {
+            class: 'btn', onclick: () => {
+              if (!navigator.geolocation) { locStatus.textContent = 'Dieses Gerät liefert keinen Standort.'; return; }
+              locStatus.textContent = 'Standort wird gesucht …';
+              navigator.geolocation.getCurrentPosition(
+                pos => nameDialog('', n => { const p = { lat: pos.coords.latitude, lon: pos.coords.longitude }; addFav(p, n); setSheet(false); centerOn(p, 13); }),
+                () => { locStatus.textContent = 'Standort nicht verfügbar. Erlaube der App den Zugriff auf den Standort.'; },
+                { enableHighAccuracy: true, timeout: 20000 });
+            }
+          }, 'Aktuellen Standort merken')),
+        locStatus),
+      section('Daten',
+        el('p', { class: 'sub' },
+          'Wind: ', el('a', { href: 'https://open-meteo.com/', target: '_blank', rel: 'noopener' }, 'Open-Meteo'), ' (CC BY 4.0), Modelle wie oben gewählt, Thermik von NOAA GFS. ',
+          'Gelände: Terrain Tiles bei AWS (Quellen auf der Infoseite). ',
+          'Flugplätze: ', el('a', { href: 'https://ourairports.com/data/', target: '_blank', rel: 'noopener' }, 'OurAirports'), ' (gemeinfrei). Karten: OpenStreetMap, OpenTopoMap, Esri. ',
+          'Deine Schirme, Favoriten und Routen bleiben auf diesem Gerät. Wind- und Kartendienste erhalten die Koordinaten, die sie zum Antworten brauchen.')));
+    dlg.classList.add('page');
   }
 
   // ---------- Export ----------
@@ -1067,15 +1076,18 @@
       el('button', {
         class: 'round download', title: 'Herunterladen', 'aria-label': `${f.label} herunterladen`,
         onclick: () => { download(file(f)); status.textContent = `.${f.ext} heruntergeladen. Öffne die Datei in den Downloads mit deiner Navi-App.`; }
-      }, downloadIcon())));
+      }, lineIcon(DOWNLOAD))));
     openDialog('Export', ln, el('div', { class: 'list' }, rows), status,
       el('p', { class: 'sub' }, 'Direkt an eine App teilen kann der Browser diese Dateien nicht. Das kommt mit der Android-App.'));
   }
 
-  function downloadIcon() {
+  const PLACE = 'M12 21s7-6.1 7-11.5a7 7 0 0 0-14 0C5 14.9 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z';
+  const DOWNLOAD = 'M12 4v11M8 11l4 4 4-4M5 19h14';
+  const TRASH = 'M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v5M14 11v5';
+  function lineIcon(d, cls) {
     const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
-    for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(k, v);
-    path.setAttribute('d', 'M12 4v11M8 11l4 4 4-4M5 19h14');
+    for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: cls ? 'currentColor' : 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: cls || '' })) svg.setAttribute(k, v);
+    path.setAttribute('d', d);
     svg.append(path);
     return svg;
   }
@@ -1109,7 +1121,7 @@
             fitRoute();
           }
         }, 'Öffnen'),
-        el('button', { class: 'btn small', 'aria-label': 'Route löschen', onclick: () => { routes = routes.filter(x => x !== r); store.set('routes', routes); routesDialog(); } }, '✕'))))
+        el('button', { class: 'btn small icon', 'aria-label': 'Route löschen', title: 'Route löschen', onclick: () => { routes = routes.filter(x => x !== r); store.set('routes', routes); routesDialog(); } }, lineIcon(TRASH)))))
         : el('p', { class: 'sub' }, 'Noch keine gespeicherten Routen.'));
   }
 

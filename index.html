@@ -21,17 +21,20 @@
     <input id="q" type="search" placeholder="Flugplatz, ICAO oder Koordinaten" autocomplete="off" enterkeyhint="search" aria-label="Flugplatz suchen">
   </div>
   <div id="results" role="listbox" hidden></div>
+  <div class="under">
   <div class="seg" id="layers" role="group" aria-label="Kartenansicht">
     <button data-layer="map">Karte</button>
     <button data-layer="sat">Satellit</button>
     <button data-layer="topo">Topo</button>
   </div>
   <button id="version" title="Geladene Version. Antippen lädt die App neu."></button>
+  </div>
 </div>
 
 <div id="hint" role="status" aria-live="polite"></div>
 
 <section id="sheet">
+  <div id="map-notes"></div>
   <div id="map-tools">
     <button id="btn-fit" class="round" title="Ganze Route zeigen" aria-label="Karte auf die Route zentrieren">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><path d="M8 15l4-7 4 7z"/></svg>
@@ -73,6 +76,7 @@
   <div id="body">
     <div id="warnings"></div>
 
+    <div class="card">
     <label class="field">Motorschirm
       <select id="wing"></select>
     </label>
@@ -80,7 +84,8 @@
     <div class="field">
       <div class="row"><label for="height">Geplante Flughöhe über Start</label><b id="height-v"></b></div>
       <input id="height" type="range" min="100" max="1000" step="50">
-      <p id="clearance" class="sub" style="margin:0 4px"></p>
+      <p id="clearance" class="sub"></p>
+    </div>
     </div>
 
     <div class="card" id="profile" hidden>
@@ -89,6 +94,7 @@
       <p id="profile-read" class="sub" aria-live="polite"></p>
     </div>
 
+    <div class="card">
     <div class="seg mode" id="weather-mode" role="group" aria-label="Rechnen mit Wetter oder Nullwind">
       <button data-mode="weather" aria-pressed="true">Mit Wetter</button>
       <button data-mode="nil" aria-pressed="false">Nullwind</button>
@@ -99,7 +105,8 @@
       <label class="field">Abflugzeit<input id="time" type="time"><select id="time-list" aria-label="Abflugzeit"></select></label>
       <button id="btn-now" class="btn">Jetzt</button>
     </div>
-    <p id="sun" class="sub" style="margin:-4px 4px 10px"></p>
+    <p id="sun" class="sub"></p>
+    </div>
 
     <div class="card" id="wind-card">
       <div id="wind-now">Setze zuerst einen Startplatz.</div>
@@ -123,14 +130,14 @@
       <button id="btn-settings" class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Einstellungen</span></button>
       <button id="btn-info" class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg><span>Über die App</span></button>
     </div>
-    <p class="sub">Nur eine Planungshilfe, alle Angaben ohne Gewähr. Lufträume, Hindernisse und NOTAM zeigt die App nicht: Prüfe sie vor jedem Flug selbst.</p>
+    <p class="sub aside">Nur eine Planungshilfe, alle Angaben ohne Gewähr. Lufträume, Hindernisse und NOTAM zeigt die App nicht: Prüfe sie vor jedem Flug selbst.</p>
   </div>
 </section>
 
 <dialog id="dlg" aria-labelledby="dlg-title">
   <div class="dlg-head">
     <h2 id="dlg-title"></h2>
-    <button id="dlg-x" class="round" aria-label="Schließen">✕</button>
+    <button id="dlg-x" class="round" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
   <div id="dlg-body"></div>
 </dialog>
