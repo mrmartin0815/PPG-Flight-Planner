@@ -75,6 +75,16 @@ test('Windprofil interpoliert über Zeit und Höhe, Stufen unter Grund entfallen
   assert.equal(L.profileAt(forecast, (t0 + 3700) * 1000), null);
 });
 
+test('Fehlende Höhenstufen und Ende der Vorhersage', () => {
+  const fc = { elevation: 100, hourly: {
+    time: [t0, t0 + 3600, t0 + 7200],
+    wind_speed_10m: [10, 10, null], wind_direction_10m: [270, 270, null],
+    wind_speed_850hPa: [30, 30, null], wind_direction_850hPa: [270, 270, null], geopotential_height_850hPa: [1500, 1500, null]
+  } };
+  near(L.windAt(L.profileAt(fc, t0 * 1000), 805).speed, 20, 0.1);
+  assert.equal(L.profileAt(fc, (t0 + 7200) * 1000), null);
+});
+
 test('Höhenvergleich: schnellste und ruhigste Höhe', () => {
   // unten Gegenwind, oben Windstille: oben ist schneller
   const prof = { ground: 0, gust: null, surface: null, levels: [{ z: 0, ...L.toVec(20, 0) }, { z: 600, ...L.toVec(0, 0) }, { z: 2000, ...L.toVec(0, 0) }] };

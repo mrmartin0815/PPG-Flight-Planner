@@ -35,7 +35,7 @@ Vor jeder Veröffentlichung die Version erhöhen: `VERSION` in `js/app.js` und `
 
 ## Daten
 
-Wind und Gelände: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, frei nur für nicht-kommerzielle Nutzung), Modelle DWD ICON und NOAA GFS.
+Wind und Gelände: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, frei nur für nicht-kommerzielle Nutzung), Wind wahlweise von DWD ICON, ECMWF IFS, Météo-France, NOAA GFS oder UK Met Office; Thermik von NOAA GFS.
 Flugplätze: OurAirports (gemeinfrei). Karten: OpenStreetMap, OpenTopoMap, Esri World Imagery. Kartenbibliothek: Leaflet (BSD-2, siehe `vendor/leaflet/LICENSE`).
 
 **Nur eine Planungshilfe, alle Angaben ohne Gewähr.**

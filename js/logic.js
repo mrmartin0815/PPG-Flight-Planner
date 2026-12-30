@@ -79,12 +79,14 @@
     const f = times.length > 1 ? Math.min(1, Math.max(0, (sec - times[i]) / (times[i + 1] - times[i]))) : 0;
     const val = key => {
       const a = h[key] && h[key][i], b = h[key] && h[key][i + 1];
+      if (f >= 1) return b == null ? null : b;
       if (a == null) return f > 0.5 && b != null ? b : null;
       return b == null ? a : a + (b - a) * f;
     };
     const vec = (sk, dk) => {
       const at = j => (h[sk] && h[dk] && h[sk][j] != null && h[dk][j] != null) ? toVec(h[sk][j], h[dk][j]) : null;
       const a = at(i), b = at(i + 1);
+      if (f >= 1) return b;
       return a && b ? mix(a, b, f) : (a || b);
     };
     const ground = fc.elevation || 0;

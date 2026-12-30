@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.14'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.15'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -30,6 +30,8 @@
   let routes = store.get('routes', []);
   let route = store.get('current', { start: null, points: [], closed: false });
   let height = store.get('height', 300);
+  let model = store.get('model', 'icon_seamless');
+  if (!Data.MODELS[model]) model = 'icon_seamless';
   let fields = [];
   const history = [];
   let selected = null; // Index des ausgewählten Wegpunkts
@@ -399,12 +401,12 @@
   async function loadEnvironment() {
     const all = pts(), seq = ++routeSeq;
     if (!all.length) { wx = null; wxState = 'idle'; wxKey = ''; startElev = null; terrain = null; return; }
-    const c = Logic.center(all), key = c.lat.toFixed(2) + ',' + c.lon.toFixed(2);
+    const c = Logic.center(all), key = model + ',' + c.lat.toFixed(2) + ',' + c.lon.toFixed(2);
     if (key !== wxKey || wxState === 'error' || Date.now() - wxAt > 30 * 60e3) {
       wxKey = key;
       wxState = 'loading';
       wx = null;
-      Data.weather(c).then(w => {
+      Data.weather(c, model).then(w => {
         if (key !== wxKey) return;
         wx = w; wxState = 'ok'; wxAt = w.loaded; render();
       }, () => {
@@ -492,12 +494,12 @@
     else if (wxState === 'loading' || wxState === 'idle') box.append('Winddaten werden geladen …');
     else if (wxState === 'error') box.append('Keine Winddaten (kein Netz?). Die Zeiten gelten ohne Wind. ',
       el('button', { class: 'btn small', onclick: () => { wxKey = ''; loadEnvironment(); render(); } }, 'Erneut versuchen'));
-    else if (!profile) box.append('Für diesen Zeitpunkt gibt es keine Vorhersage. Die Zeiten gelten ohne Wind.');
+    else if (!profile) box.append(`${Data.MODELS[model].name} hat für diesen Zeitpunkt keine Vorhersage. Die Zeiten gelten ohne Wind.`);
     else if (wind) {
       box.append(el('b', {}, `Wind in ${height} m: ${Math.round(wind.speed)} km/h aus ${dirName(wind.dir)} (${Math.round(wind.dir)}°) `), arrow(wind.dir));
       const ground = profile.surface && Logic.fromVec(profile.surface);
       if (ground) box.append(el('div', { class: 'sub' }, `Boden: ${Math.round(ground.speed)} km/h aus ${dirName(ground.dir)}` + (profile.gust != null ? `, Böen ${Math.round(profile.gust)} km/h` : '')));
-      box.append(el('div', { class: 'sub' }, 'DWD ICON über Open-Meteo, für die Mitte des Routengebiets zur Abflugzeit.'));
+      box.append(el('div', { class: 'sub' }, `${Data.MODELS[model].name} über Open-Meteo, für die Mitte des Routengebiets zur Abflugzeit.`));
     }
   }
 
@@ -701,6 +703,16 @@
     reserve.addEventListener('change', () => { reserveMin = Math.max(0, +reserve.value || 0); store.set('reserve', reserveMin); render(); });
 
     const locStatus = el('p', { class: 'sub' });
+    const modelNote = el('p', { class: 'sub', style: 'margin:-4px 0 0' }, Data.MODELS[model].note);
+    const modelSelect = el('select', {
+      onchange: e => {
+        model = e.target.value;
+        store.set('model', model);
+        modelNote.textContent = Data.MODELS[model].note;
+        update();
+      }
+    }, Object.entries(Data.MODELS).map(([id, m]) => el('option', { value: id }, m.name)));
+    modelSelect.value = model;
     openDialog('Einstellungen',
       el('h3', {}, 'Motorschirme'),
       el('div', { class: 'list' }, wings.map(w => el('div', { class: 'item' },
@@ -708,6 +720,9 @@
         el('button', { class: 'btn small', onclick: () => wingForm(w) }, 'Ändern')))),
       el('div', { class: 'buttons' }, el('button', { class: 'btn small', onclick: () => wingForm() }, '+ Motorschirm')),
       lr,
+      el('h3', {}, 'Wettermodell'),
+      el('label', { class: 'field' }, 'Für Wind und Böen', modelSelect),
+      modelNote,
       el('h3', {}, 'Flugplätze auf der Karte'),
       Object.entries(TYPES).map(([k, label]) => el('label', { class: 'check' },
         el('input', { type: 'checkbox', checked: types.includes(k), onchange: e => { types = e.target.checked ? [...types, k] : types.filter(t => t !== k); store.set('types', types); drawFields(); } }), label)),
@@ -729,7 +744,7 @@
       locStatus,
       el('h3', {}, 'Daten'),
       el('p', { class: 'sub' },
-        'Wind und Gelände: ', el('a', { href: 'https://open-meteo.com/', target: '_blank', rel: 'noopener' }, 'Open-Meteo'), ' (CC BY 4.0), Modelle DWD ICON und NOAA GFS. ',
+        'Wind und Gelände: ', el('a', { href: 'https://open-meteo.com/', target: '_blank', rel: 'noopener' }, 'Open-Meteo'), ' (CC BY 4.0), Modelle wie oben gewählt, Thermik von NOAA GFS. ',
         'Flugplätze: ', el('a', { href: 'https://ourairports.com/data/', target: '_blank', rel: 'noopener' }, 'OurAirports'), ' (gemeinfrei). Karten: OpenStreetMap, OpenTopoMap, Esri. ',
         'Deine Schirme, Favoriten und Routen bleiben auf diesem Gerät. Wind- und Kartendienste erhalten die Koordinaten, die sie zum Antworten brauchen.'));
   }

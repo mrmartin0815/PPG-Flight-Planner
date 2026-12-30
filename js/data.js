@@ -10,6 +10,15 @@
   const THERMAL = ['boundary_layer_height', 'sensible_heat_flux', 'latent_heat_flux', 'temperature_2m'];
   const DAYS = 7;
 
+  // Wettermodelle zur Wahl. Alle liefern Bodenwind, Böen und Höhenwind (geprüft am 30.12.2026).
+  const MODELS = {
+    icon_seamless: { name: 'DWD ICON', note: 'Empfohlen. Um Deutschland fein aufgelöst, etwa 7 Tage.' },
+    ecmwf_ifs025: { name: 'ECMWF IFS', note: 'Europäisches Globalmodell, gröber und mit weniger Höhenstufen, 7 Tage.' },
+    meteofrance_seamless: { name: 'Météo-France AROME/ARPEGE', note: 'Fein um Frankreich, reicht nur etwa 4 Tage.' },
+    gfs_seamless: { name: 'NOAA GFS', note: 'US-Globalmodell, in Europa gröber, 7 Tage.' },
+    ukmo_seamless: { name: 'UK Met Office', note: 'Globalmodell, fein um Großbritannien, 7 Tage.' }
+  };
+
   async function json(url) {
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
     try {
@@ -32,10 +41,10 @@
     return value;
   }
 
-  // Wind vom DWD-Modell ICON; die Werte für die Thermik liefert nur GFS vollständig
-  const weather = p => cached(`w${p.lat.toFixed(2)},${p.lon.toFixed(2)}`, 30 * 60e3, async () => {
+  // Wind vom gewählten Modell; die Werte für die Thermik liefert nur GFS vollständig
+  const weather = (p, model) => cached(`w${model},${p.lat.toFixed(2)},${p.lon.toFixed(2)}`, 30 * 60e3, async () => {
     const [wind, thermal] = await Promise.all([
-      json(forecastUrl(p, 'icon_seamless', WIND)),
+      json(forecastUrl(p, model, WIND)),
       json(forecastUrl(p, 'gfs_seamless', THERMAL)).catch(() => null)
     ]);
     return { wind, thermal, loaded: Date.now() };
@@ -57,5 +66,5 @@
     set(key, value) { try { localStorage.setItem('ppg.' + key, JSON.stringify(value)); return true; } catch { return false; } }
   };
 
-  window.Data = { weather, elevations, airfields, store, DAYS };
+  window.Data = { MODELS, weather, elevations, airfields, store, DAYS };
 })();
