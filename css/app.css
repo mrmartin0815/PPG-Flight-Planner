@@ -20,7 +20,8 @@ h3{font-size:16px;margin:18px 0 6px}
 #q{flex:1;min-width:0;height:48px;border:0;border-radius:24px;padding:0 18px;background:var(--card);box-shadow:0 2px 10px #0003}
 .round{flex:none;width:48px;height:48px;border-radius:24px;background:var(--card);box-shadow:0 2px 10px #0003;padding:0}
 .round svg{width:22px;height:22px;vertical-align:middle}
-#btn-locate{position:absolute;right:12px;bottom:calc(100% + 12px)}
+#map-tools{position:absolute;right:12px;bottom:calc(100% + 12px);display:flex;gap:8px}
+#map-tools .round:disabled{opacity:1;color:#9aa8b2}
 #results{background:var(--card);border-radius:18px;box-shadow:0 4px 18px #0004;max-height:45vh;overflow:auto;padding:6px}
 #results button,.item{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:10px 12px;border-radius:12px;min-height:48px}
 #results button:hover,#results button:focus-visible{background:var(--bg)}
@@ -83,6 +84,8 @@ tr.sel td{background:var(--bg);font-weight:700}
 .c0{background:var(--g);color:var(--gi)}.c1{background:var(--y);color:var(--yi)}.c2{background:var(--r);color:var(--ri)}
 .arrow{display:inline-block;font-weight:700}
 .buttons{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.menu .btn{display:flex;align-items:center;justify-content:center;gap:8px}
+.menu svg{width:20px;height:20px;flex:none}
 
 dialog{border:0;border-radius:22px;padding:0;width:min(560px,calc(100% - 16px));max-height:calc(100dvh - 24px);background:var(--card);color:var(--ink)}
 dialog::backdrop{background:rgba(10,22,32,.6)}
@@ -124,7 +127,7 @@ details.info li{margin-bottom:7px}
 }
 
 @media (max-width:819px){
-  #sheet.open #btn-locate{display:none}
+  #sheet.open #map-tools{display:none}
   /* Wischgesten gehören hier der App, nicht dem Browser */
   #summary,#actions{touch-action:none}
 }
@@ -133,7 +136,7 @@ details.info li{margin-bottom:7px}
   #sheet{top:0;right:auto;width:380px;max-height:none;border-radius:0;padding-bottom:0}
   #summary{padding-top:14px;cursor:default}
   .grip{display:none}
-  #btn-locate{position:fixed;right:16px;bottom:28px}
+  #map-tools{position:fixed;right:16px;bottom:28px}
   #body{flex:1;height:auto;visibility:visible;transition:none}
   #top{left:392px}
   #top .bar{max-width:520px}

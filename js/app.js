@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.11'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.13'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -459,6 +459,7 @@
     $('#btn-close').title = route.closed ? 'Rückweg zum Start entfernen' : 'Route zurück zum Startplatz schließen';
     $('#btn-undo').disabled = !history.length;
     $('#btn-export').disabled = !has;
+    $('#btn-fit').disabled = !route.start;
     $('#btn-clear').disabled = !route.start;
 
     renderWind(all, wind, profile);
@@ -800,7 +801,11 @@
     const all = pts();
     if (!all.length) return;
     const wide = innerWidth >= 820;
-    map.fitBounds(all.map(p => [p.lat, p.lon]), { paddingTopLeft: [wide ? 400 : 30, 130], paddingBottomRight: [30, wide ? 30 : 170], maxZoom: 13 });
+    // Platz für die Bedienelemente, die über der Karte liegen
+    const top = $('#top').getBoundingClientRect().bottom + 16;
+    const bottom = wide ? 40 : $('#summary').offsetHeight + $('#actions').offsetHeight + 80;
+    map.closePopup();
+    map.fitBounds(all.map(p => [p.lat, p.lon]), { paddingTopLeft: [wide ? $('#sheet').offsetWidth + 30 : 30, top], paddingBottomRight: [30, bottom], maxZoom: 14 });
   }
 
   // ---------- Bedienung ----------
@@ -808,6 +813,7 @@
   $('#btn-settings').addEventListener('click', settings);
   $('#btn-info').addEventListener('click', infoDialog);
   $('#btn-locate').addEventListener('click', locate);
+  $('#btn-fit').addEventListener('click', () => { setSheet(false); fitRoute(); });
   $('#dlg-x').addEventListener('click', closeDialog);
   $('#q').addEventListener('input', showResults);
   $('#q').addEventListener('focus', showResults);

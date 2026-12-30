@@ -18,13 +18,7 @@
 
 <div id="top">
   <div class="bar">
-    <input id="q" type="search" placeholder="Flugplatz oder ICAO" autocomplete="off" enterkeyhint="search" aria-label="Flugplatz suchen">
-    <button id="btn-info" class="round" title="Informationen zur App" aria-label="Informationen zur App">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg>
-    </button>
-    <button id="btn-settings" class="round" title="Einstellungen" aria-label="Einstellungen">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
-    </button>
+    <input id="q" type="search" placeholder="Flugplatz, ICAO oder Koordinaten" autocomplete="off" enterkeyhint="search" aria-label="Flugplatz suchen">
   </div>
   <div id="results" role="listbox" hidden></div>
   <div class="seg" id="layers" role="group" aria-label="Kartenansicht">
@@ -38,9 +32,14 @@
 <div id="hint" role="status" aria-live="polite"></div>
 
 <section id="sheet">
-  <button id="btn-locate" class="round" title="Mein Standort" aria-label="Karte auf meinen Standort zentrieren">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
-  </button>
+  <div id="map-tools">
+    <button id="btn-fit" class="round" title="Ganze Route zeigen" aria-label="Karte auf die Route zentrieren">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><path d="M8 15l4-7 4 7z"/></svg>
+    </button>
+    <button id="btn-locate" class="round" title="Mein Standort" aria-label="Karte auf meinen Standort zentrieren">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+    </button>
+  </div>
   <button id="summary" aria-expanded="false" aria-controls="body">
     <span class="grip"></span>
     <span class="kpi"><small>Strecke</small><b id="k-dist">–</b></span>
@@ -106,6 +105,10 @@
       <div id="height-table"></div>
     </details>
 
+    <div class="buttons menu">
+      <button id="btn-settings" class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Einstellungen</span></button>
+      <button id="btn-info" class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg><span>Über die App</span></button>
+    </div>
     <p class="sub">Nur eine Planungshilfe, alle Angaben ohne Gewähr. Lufträume, Hindernisse und NOTAM zeigt die App nicht: Prüfe sie vor jedem Flug selbst.</p>
   </div>
 </section>
@@ -125,8 +128,9 @@
     <h3>Startplatz</h3>
     <ul>
       <li>Oben nach Flugplatz, ICAO-Kennung oder Koordinaten suchen, oder direkt auf die Karte tippen.</li>
-      <li>Flugplätze erscheinen als Punkte, sobald du nah genug heranzoomst. Welche Arten, stellst du in den Einstellungen ein.</li>
+      <li>Flugplätze erscheinen als Punkte, sobald du nah genug heranzoomst. Welche Arten, stellst du in den Einstellungen ein. Die findest du unten, wenn du die Leiste hochziehst.</li>
       <li>Favoriten merkst du dir im Fenster eines Platzes oder in den Einstellungen.</li>
+      <li>Der Knopf mit dem Rahmen zeigt die ganze Route.</li>
       <li>Der Knopf mit dem Fadenkreuz zentriert die Karte auf deinen Standort. Den blauen Punkt antippen, um dort zu starten.</li>
     </ul>
     <h3>Wegpunkte</h3>
