@@ -234,3 +234,9 @@ test('Reichweite: ohne Wind, mit Wind, Wind stärker als das Tempo', () => {
   assert.equal(away.around, false); near(away.max, T * 85);
   assert.equal(L.range(40, wind, 0, true), null);
 });
+
+test('„Was ist neu?“ wird mit jeder Version nachgeführt', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  assert.equal(read('index.html').match(/id="info-new" data-version="([^"]+)"/)[1], read('js/app.js').match(/VERSION = '([^']+)'/)[1]);
+});

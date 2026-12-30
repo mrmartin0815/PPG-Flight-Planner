@@ -327,3 +327,10 @@ details.info li::marker{color:var(--accent)}
   #sheet.open #map-notes{left:auto;right:8px;align-items:flex-end}
   #sheet.open #map-notes>.leaflet-control-scale{display:none}
 }
+
+/* Links unten in den Einstellungen und ihre Textseiten */
+.links{display:flex;flex-wrap:wrap;gap:4px 18px;margin:14px 4px 0}
+.links button{background:none;border:0;padding:8px 0;color:var(--accent);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+dialog.page #dlg-body>ul{padding-left:20px}
+dialog.page #dlg-body>ul li{margin:0 0 10px}
+dialog.page #dlg-body>.btn{background:var(--card);margin:0 0 6px}

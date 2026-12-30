@@ -287,22 +287,51 @@
       <li>Ohne Netz startet die App, Wind und Karten brauchen aber Internet.</li>
     </ul>
   </details>
-  <details class="info">
-    <summary>Datenschutz und Quellen</summary>
-    <h3>Datenschutz</h3>
-    <ul>
-      <li>Kein Konto, keine Werbung, keine Cookies. Die App wertet dein Verhalten nicht aus.</li>
-      <li>Wetter-, Gelände- und Kartendienste erhalten deine IP-Adresse und die Koordinaten der abgefragten Orte, also auch deinen Standort, wenn du dort planst. GitHub, wo die App liegt, sieht ebenfalls die IP-Adresse.</li>
-    </ul>
-    <h3>Quellen und Lizenzen</h3>
-    <ul>
-      <li><b>Wind und Thermik:</b> <a href="https://open-meteo.com/" target="_blank" rel="noopener">Wetterdaten von Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>, kostenlos nur für nicht-kommerzielle Nutzung), von der App umgerechnet. Modelle: DWD, ECMWF, Météo-France, NOAA, UK Met Office (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener">CC BY-SA 4.0</a>).</li>
-      <li><b>Flugplätze:</b> <a href="https://www.openaip.net/" target="_blank" rel="noopener">openAIP</a> (<a href="https://creativecommons.org/licenses/by-nc/4.0/deed.de" target="_blank" rel="noopener">CC BY-NC 4.0</a>, nur nicht-kommerzielle Nutzung), ergänzt um <a href="https://ourairports.com/data/" target="_blank" rel="noopener">OurAirports</a> (gemeinfrei), von der App zusammengeführt. Stand 30.12.2026. Von Freiwilligen gepflegt, Lücken und Fehler sind möglich.</li>
-      <li><b>Karten:</b> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a>; © <a href="https://opentopomap.org" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA), SRTM; Satellitenbilder © Esri, Maxar, Earthstar Geographics. Kartentechnik: Leaflet.</li>
-      <li><b>Gelände:</b> <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (Mapzen, bei AWS), bei abgeschaltetem Gelände Open-Meteo.</li>
-    </ul>
-    <p class="sub">Geländedaten im Einzelnen: Europa: erstellt mit Daten und Informationen von Copernicus, finanziert von der Europäischen Union (EU-DEM). Österreich: © offene Daten Österreichs, Digitales Geländemodell (DGM). Norwegen: © Kartverket. Großbritannien: © Environment Agency copyright and/or database right 2015. All rights reserved. Nördlich von 60°: ArcticDEM, erstellt aus Bildern von DigitalGlobe, Inc., gefördert durch die National Science Foundation (1043681, 1559691, 1542736). Weitere: SRTM und GMTED2010 mit Dank an den U.S. Geological Survey, ETOPO1 von der U.S. National Oceanic and Atmospheric Administration.</p>
-  </details>
+  <p class="sub">Datenschutz und Quellen findest du unten in den Einstellungen.</p>
+</template>
+
+<template id="info-safe">
+  <ul>
+    <li><b>Wer steckt dahinter?</b> Ein Motorschirmflieger. Ein Hobbyprojekt, programmiert mit Hilfe einer KI (Claude), kostenlos und ohne Werbung.</li>
+    <li><b>Welche Daten?</b> Kein Konto, kein Tracking, kein eigener Server. Routen, Motorschirme, Favoriten und Einstellungen bleiben auf deinem Gerät. Mehr steht unter „Datenschutz“.</li>
+    <li><b>Welche Rechte?</b> Nur der Standort, und auch den nur, wenn du auf den Standort-Knopf tippst und es erlaubst. Kein Zugriff auf Kontakte, Fotos, Nachrichten oder Mikrofon.</li>
+    <li><b>Wo liegt sie?</b> Auf GitHub. Sie läuft in deinem Browser, auch wenn du sie auf den Startbildschirm legst. Den Programmcode kann jeder ansehen, die App ändern kann nur der Entwickler.</li>
+  </ul>
+</template>
+
+<template id="info-privacy">
+  <p>Die App hat kein Konto, keine Werbung, keine Cookies und wertet dein Verhalten nicht aus. Der Entwickler bekommt keine Daten von dir.</p>
+  <ul>
+    <li><b>Auf deinem Gerät</b> bleiben Routen, Motorschirme, Favoriten und Einstellungen. Löschst du die Browserdaten, sind sie weg.</li>
+    <li><b>Standort:</b> Die App fragt ihn nur ab, wenn du darauf tippst, nie im Hintergrund.</li>
+    <li><b>Koordinaten</b> gehen an die Dienste, die sie zum Antworten brauchen: an Open-Meteo für Wind und Thermik, an die Kartendienste und an den Geländedienst für den Ausschnitt oder die Route. Das gilt auch für deinen Standort, wenn du dort planst.</li>
+    <li><b>Deine IP-Adresse</b> sehen diese Dienste und GitHub, wo die App liegt.</li>
+    <li><b>Die Suche</b> nach Flugplätzen läuft auf deinem Gerät.</li>
+    <li><b>Export:</b> Eine Route verlässt dein Gerät nur, wenn du die Datei selbst weitergibst.</li>
+  </ul>
+</template>
+
+<template id="info-sources">
+
+  <ul>
+    <li><b>Wind und Thermik:</b> <a href="https://open-meteo.com/" target="_blank" rel="noopener">Wetterdaten von Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>, kostenlos nur für nicht-kommerzielle Nutzung), von der App umgerechnet. Modelle: DWD, ECMWF, Météo-France, NOAA, UK Met Office (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener">CC BY-SA 4.0</a>).</li>
+    <li><b>Flugplätze:</b> <a href="https://www.openaip.net/" target="_blank" rel="noopener">openAIP</a> (<a href="https://creativecommons.org/licenses/by-nc/4.0/deed.de" target="_blank" rel="noopener">CC BY-NC 4.0</a>, nur nicht-kommerzielle Nutzung), ergänzt um <a href="https://ourairports.com/data/" target="_blank" rel="noopener">OurAirports</a> (gemeinfrei), von der App zusammengeführt. Stand 30.12.2026. Von Freiwilligen gepflegt, Lücken und Fehler sind möglich.</li>
+    <li><b>Karten:</b> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a>; © <a href="https://opentopomap.org" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA), SRTM; Satellitenbilder © Esri, Maxar, Earthstar Geographics. Kartentechnik: Leaflet.</li>
+    <li><b>Gelände:</b> <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (Mapzen, bei AWS), bei abgeschaltetem Gelände Open-Meteo.</li>
+  </ul>
+  <p class="sub">Geländedaten im Einzelnen: Europa: erstellt mit Daten und Informationen von Copernicus, finanziert von der Europäischen Union (EU-DEM). Österreich: © offene Daten Österreichs, Digitales Geländemodell (DGM). Norwegen: © Kartverket. Großbritannien: © Environment Agency copyright and/or database right 2015. All rights reserved. Nördlich von 60°: ArcticDEM, erstellt aus Bildern von DigitalGlobe, Inc., gefördert durch die National Science Foundation (1043681, 1559691, 1542736). Weitere: SRTM und GMTED2010 mit Dank an den U.S. Geological Survey, ETOPO1 von der U.S. National Oceanic and Atmospheric Administration.</p>
+</template>
+
+<template id="info-new" data-version="1.56">
+  <ul>
+    <li><b>Unten in den Einstellungen:</b> Ist die App sicher?, Datenschutz, Quellen und Lizenzen, Was ist neu? und Neu laden.</li>
+    <li><b>Übersicht:</b> Alle Bereiche lassen sich auf- und zuklappen und haben ein Symbol, auch in den Einstellungen.</li>
+    <li><b>Reichweite:</b> Ein Knopf auf der Karte zeigt, wie weit du vom Startplatz kommst.</li>
+    <li><b>Warnungen</b> haben eine eigene Kachel mit Anzahl. Die Windgrenzen stellst du je Motorschirm ein.</li>
+    <li><b>Einheiten:</b> km/h und m oder kn und ft.</li>
+    <li><b>Flugplätze:</b> deutlich mehr kleine Plätze auf der Karte.</li>
+    <li><b>XCTrack:</b> Nach dem Export steht da, wie du die Datei lädst.</li>
+  </ul>
 </template>
 
 <script src="vendor/leaflet/leaflet.js"></script>

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.55'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.56'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -990,6 +990,14 @@
   }
   const closeDialog = () => dlg.close();
 
+  // Texte hinter den Links unten in den Einstellungen (Vorlagen in index.html)
+  const INFO_PAGES = [['info-safe', 'Ist die App sicher?'], ['info-privacy', 'Datenschutz'], ['info-sources', 'Quellen und Lizenzen'], ['info-new', 'Was ist neu?']];
+  function textPage(id, title) {
+    openDialog(title, el('button', { type: 'button', class: 'btn small', onclick: () => settings() }, 'Zurück zu den Einstellungen'), $('#' + id).content.cloneNode(true));
+    dlg.classList.add('page');
+    $('#dlg-body').scrollTop = 0;
+  }
+
   function infoDialog() {
     openDialog('Über die App', $('#info-page').content.cloneNode(true), el('p', { class: 'sub' }, `PPG Flugplaner, Version ${VERSION}`));
     dlg.classList.add('page');
@@ -1190,13 +1198,10 @@
       section('Flugplätze auf der Karte',
         Object.entries(TYPES).map(([k, label]) => el('label', { class: 'check' },
           el('input', { type: 'checkbox', checked: types.includes(k), onchange: e => { types = e.target.checked ? [...types, k] : types.filter(t => t !== k); store.set('types', types); drawFields(); } }), label)),
-        el('p', { class: 'sub' }, 'Nicht zu jedem Platz ist der Belag bekannt. Graspisten ohne diese Angabe stehen unter „Kleine Flugplätze“.')),
-      section('Daten',
-        el('p', { class: 'sub' },
-          'Wind: ', el('a', { href: 'https://open-meteo.com/', target: '_blank', rel: 'noopener' }, 'Open-Meteo'), ' (CC BY 4.0), Modelle wie oben gewählt, Thermik von NOAA GFS. ',
-          'Gelände: Terrain Tiles bei AWS (Quellen auf der Infoseite). ',
-          'Flugplätze: ', el('a', { href: 'https://www.openaip.net/', target: '_blank', rel: 'noopener' }, 'openAIP'), ' (CC BY-NC 4.0) und ', el('a', { href: 'https://ourairports.com/data/', target: '_blank', rel: 'noopener' }, 'OurAirports'), ' (gemeinfrei). Karten: OpenStreetMap, OpenTopoMap, Esri. ',
-          'Deine Schirme, Favoriten und Routen bleiben auf diesem Gerät. Wind- und Kartendienste erhalten die Koordinaten, die sie zum Antworten brauchen.')));
+        el('p', { class: 'sub' }, 'Nicht zu jedem Platz ist der Belag bekannt. Graspisten ohne diese Angabe stehen unter „Kleine Flugplätze“.')));
+    $('#dlg-body').append(el('div', { class: 'links' },
+      INFO_PAGES.map(([id, title]) => el('button', { type: 'button', onclick: () => textPage(id, title) }, id === 'info-new' ? `Version ${VERSION}: ${title}` : title)),
+      el('button', { type: 'button', onclick: () => location.reload() }, 'Neu laden')));
     labelFold();
     dlg.classList.add('page');
   }
@@ -1284,8 +1289,7 @@
     'Warngrenzen': 'M4 7h10M18 7h2M16 5v4M4 17h2M10 17h10M8 15v4',
     'Wettermodell': 'M7 18a4 4 0 0 1-.400-8 5.500 5.500 0 0 1 10.700 1A3.500 3.500 0 0 1 17 18z',
     'Gelände': HILL,
-    'Flugplätze auf der Karte': 'M12 21s7-6.100 7-11.500a7 7 0 0 0-14 0C5 14.900 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',
-    'Daten': 'M5 6c0-1.700 3.100-3 7-3s7 1.300 7 3-3.100 3-7 3-7-1.300-7-3zM5 6v12c0 1.700 3.100 3 7 3s7-1.300 7-3V6M5 12c0 1.700 3.100 3 7 3s7-1.300 7-3'
+    'Flugplätze auf der Karte': 'M12 21s7-6.100 7-11.500a7 7 0 0 0-14 0C5 14.900 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z'
   };
   const tileIcon = key => el('i', { class: 'ficon' }, lineIcon(ICONS[key]));
 
