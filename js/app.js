@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.37'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.38'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -1095,7 +1095,7 @@
   function exportDialog() {
     let proposed = exportName();
     const [ln, name] = field('Name der Route', { class: 'text', value: proposed, maxlength: '60' });
-    const status = el('p', { class: 'sub', role: 'status' });
+    const status = el('div', { class: 'sub', role: 'status' });
     const file = f => {
       // unveränderter Vorschlag bekommt die Uhrzeit dieses Downloads
       if (!name.value.trim() || name.value === proposed) name.value = proposed = exportName();
@@ -1108,7 +1108,13 @@
       el('span', {}, f.label, el('small', {}, '.' + f.ext)),
       el('button', {
         class: 'round download', title: 'Herunterladen', 'aria-label': `${f.label} herunterladen`,
-        onclick: () => { download(file(f)); status.textContent = `.${f.ext} heruntergeladen. Öffne die Datei in den Downloads mit deiner Navi-App.`; }
+        onclick: () => {
+          download(file(f));
+          // XCTrack öffnet die Datei nicht aus den Downloads heraus, nur über sein eigenes Menü
+          if (f.ext !== 'xctsk') status.replaceChildren(`.${f.ext} heruntergeladen. Öffne die Datei in den Downloads mit deiner Navi-App.`);
+          else status.replaceChildren('.xctsk heruntergeladen. So lädst du sie in XCTrack:',
+            el('ol', {}, ['Navigation', 'Wegpunkte / XC Navigation', 'Menü mit den drei Punkten (⋮)', 'Aufgabe laden von …', 'Importieren aus einer Datei', 'Die Datei in den Downloads wählen'].map(t => el('li', {}, t))));
+        }
       }, lineIcon(DOWNLOAD))));
     openDialog('Export', ln, el('div', { class: 'list' }, rows), status,
       el('p', { class: 'sub' }, 'Direkt an eine App teilen kann der Browser diese Dateien nicht. Das kommt mit der Android-App.'));
