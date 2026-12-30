@@ -24,8 +24,9 @@ Dann `http://localhost:8000` öffnen. Tests: `node --test test/*.test.js`
 
 ## Flugplatzliste neu erzeugen
 
-`airports.csv` und `runways.csv` von [OurAirports](https://github.com/davidmegginson/ourairports-data) laden, dann
-`python3 tools/build-airfields.py airports.csv runways.csv`.
+`airports.csv` von [OurAirports](https://github.com/davidmegginson/ourairports-data) und die Dateien `{land}_apt.geojson` von
+[openAIP](https://www.openaip.net/) (`https://s3.openaip.net/openaip-system-exports/`) laden, dann
+`python3 tools/build-airfields.py airports.csv openaip-ordner`. openAIP ist die Grundlage, OurAirports ergänzt fehlende Plätze.
 
 Vor jeder Veröffentlichung die Version erhöhen: `VERSION` in `js/app.js` und `NAME` in `sw.js` (ein Test prüft, dass beide passen).
 
@@ -39,6 +40,6 @@ Vor jeder Veröffentlichung die Version erhöhen: `VERSION` in `js/app.js` und `
 ## Daten
 
 Gelände: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen, AWS; Quellen auf der Infoseite). Wind: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, frei nur für nicht-kommerzielle Nutzung), Wind wahlweise von DWD ICON, ECMWF IFS, Météo-France, NOAA GFS oder UK Met Office; Thermik von NOAA GFS.
-Flugplätze: OurAirports (gemeinfrei). Karten: OpenStreetMap, OpenTopoMap, Esri World Imagery. Kartenbibliothek: Leaflet (BSD-2, siehe `vendor/leaflet/LICENSE`).
+Flugplätze: openAIP (CC BY-NC 4.0) und OurAirports (gemeinfrei), siehe [data/LICENSE.md](data/LICENSE.md). Karten: OpenStreetMap, OpenTopoMap, Esri World Imagery. Kartenbibliothek: Leaflet (BSD-2, siehe `vendor/leaflet/LICENSE`).
 
 **Nur eine Planungshilfe, alle Angaben ohne Gewähr.**

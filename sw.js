@@ -1,5 +1,5 @@
 // Startet die App auch ohne Netz. Mit Netz kommt immer die neueste Fassung vom Server.
-const NAME = 'ppg-1.36';
+const NAME = 'ppg-1.37';
 const FILES = ['./', 'css/app.css', 'js/logic.js', 'js/data.js', 'js/app.js', 'data/airfields.json', 'manifest.webmanifest',
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css', 'icons/icon-192.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES))); });

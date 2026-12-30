@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.36'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.37'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -107,7 +107,8 @@
   const fieldLayer = L.layerGroup().addTo(map), favLayer = L.layerGroup().addTo(map), routeLayer = L.layerGroup().addTo(map);
   const canvas = L.canvas({ tolerance: 10 });
 
-  const fieldPoint = f => ({ lat: f[2], lon: f[3], name: f[0], title: f[1], field: true });
+  // Manche Plätze haben keine Kennung, dann steht der Name an ihrer Stelle
+  const fieldPoint = f => ({ lat: f[2], lon: f[3], name: f[0] || f[1], title: f[1], field: true });
 
   function drawFields() {
     fieldLayer.clearLayers();
@@ -131,7 +132,8 @@
     }
   }
 
-  const isFav = p => favs.find(f => Math.abs(f.lat - p.lat) < 1e-4 && Math.abs(f.lon - p.lon) < 1e-4);
+  // Ein gemerkter Flugplatz bleibt erkannt, auch wenn eine neue Platzliste ihn leicht verschiebt
+  const isFav = p => favs.find(f => { const d = Math.max(Math.abs(f.lat - p.lat), Math.abs(f.lon - p.lon)); return d < 1e-4 || (p.field && d < 0.02 && f.name === p.name); });
   function addFav(p, name) {
     if (!isFav(p)) favs.push({ id: uid(), name: name || p.name, title: name || p.title || p.name, lat: p.lat, lon: p.lon });
     store.set('favs', favs);
@@ -1046,12 +1048,12 @@
       section('Flugplätze auf der Karte',
         Object.entries(TYPES).map(([k, label]) => el('label', { class: 'check' },
           el('input', { type: 'checkbox', checked: types.includes(k), onchange: e => { types = e.target.checked ? [...types, k] : types.filter(t => t !== k); store.set('types', types); drawFields(); } }), label)),
-        el('p', { class: 'sub' }, 'Die Quelle kennt nicht zu jedem Platz die Piste. Graspisten ohne diese Angabe stehen unter „Kleine Flugplätze“.')),
+        el('p', { class: 'sub' }, 'Nicht zu jedem Platz ist der Belag bekannt. Graspisten ohne diese Angabe stehen unter „Kleine Flugplätze“.')),
       section('Daten',
         el('p', { class: 'sub' },
           'Wind: ', el('a', { href: 'https://open-meteo.com/', target: '_blank', rel: 'noopener' }, 'Open-Meteo'), ' (CC BY 4.0), Modelle wie oben gewählt, Thermik von NOAA GFS. ',
           'Gelände: Terrain Tiles bei AWS (Quellen auf der Infoseite). ',
-          'Flugplätze: ', el('a', { href: 'https://ourairports.com/data/', target: '_blank', rel: 'noopener' }, 'OurAirports'), ' (gemeinfrei). Karten: OpenStreetMap, OpenTopoMap, Esri. ',
+          'Flugplätze: ', el('a', { href: 'https://www.openaip.net/', target: '_blank', rel: 'noopener' }, 'openAIP'), ' (CC BY-NC 4.0) und ', el('a', { href: 'https://ourairports.com/data/', target: '_blank', rel: 'noopener' }, 'OurAirports'), ' (gemeinfrei). Karten: OpenStreetMap, OpenTopoMap, Esri. ',
           'Deine Schirme, Favoriten und Routen bleiben auf diesem Gerät. Wind- und Kartendienste erhalten die Koordinaten, die sie zum Antworten brauchen.')));
     dlg.classList.add('page');
   }
