@@ -22,6 +22,12 @@ h3{font-size:16px;margin:18px 0 6px}
 .round svg{width:22px;height:22px;vertical-align:middle}
 #map-tools{position:absolute;right:12px;bottom:calc(100% + 12px);display:flex;gap:8px}
 #map-tools .round:disabled{opacity:1;color:#9aa8b2}
+/* Mit Maus eine Auswahlliste, mit dem Finger die Uhr des Handys */
+.field input#time{display:none}
+@media (pointer:coarse){
+  .field input#time{display:block}
+  .field select#time-list{display:none}
+}
 #results{background:var(--card);border-radius:18px;box-shadow:0 4px 18px #0004;max-height:45vh;overflow:auto;padding:6px}
 #results button,.item{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:10px 12px;border-radius:12px;min-height:48px}
 #results button:hover,#results button:focus-visible{background:var(--bg)}

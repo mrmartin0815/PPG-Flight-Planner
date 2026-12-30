@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.13'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.14'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -365,6 +365,21 @@
     day.value = String(midnight(ms));
     const t = new Date(ms);
     $('#time').value = pad(t.getHours()) + ':' + pad(t.getMinutes());
+    fillTimeList();
+  }
+  // Auswahlliste für den PC: Viertelstunden, heute erst ab jetzt, dazu die gerade gewählte Zeit
+  function fillTimeList() {
+    const list = $('#time-list'), day = Number($('#day').value), chosen = $('#time').value;
+    const now = new Date(), from = day === midnight(Date.now()) ? now.getHours() * 60 + now.getMinutes() : 0;
+    const times = new Set([chosen]);
+    for (let m = Math.ceil(from / 15) * 15; m < 24 * 60; m += 15) times.add(pad(Math.floor(m / 60)) + ':' + pad(m % 60));
+    const all = [...times].sort(), key = all.join();
+    // nur bei Änderungen neu aufbauen, sonst schließt sich eine offene Liste
+    if (list.dataset.key !== key) {
+      list.dataset.key = key;
+      list.replaceChildren(...all.map(v => el('option', { value: v }, v)));
+    }
+    list.value = chosen;
   }
   function departure() {
     const d = new Date(Number($('#day').value));
@@ -876,9 +891,10 @@
   // erst beim Verlassen prüfen, sonst springt das Feld schon während des Tippens
   $('#time').addEventListener('change', () => { if (document.activeElement !== $('#time')) keepFuture(); render(); });
   $('#time').addEventListener('blur', timeChanged);
+  $('#time-list').addEventListener('change', e => { $('#time').value = e.target.value; keepFuture(); render(); });
   $('#btn-now').addEventListener('click', () => { showDeparture(thisMinute()); render(); });
   // Verstreicht die gewählte Zeit, rückt sie mit der Uhr weiter
-  setInterval(() => { if (document.activeElement !== $('#time') && keepFuture()) render(); }, 20e3);
+  setInterval(() => { if (document.activeElement !== $('#time') && document.activeElement !== $('#time-list') && keepFuture()) render(); }, 20e3);
   document.addEventListener('keydown', e => {
     if (dlg.open || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) {
       if (e.key === 'Escape') $('#results').hidden = true;
