@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.46'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.47'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -542,7 +542,9 @@
     // Beide Trimmerstellungen untereinander; ein Strich, wo die Route so nicht fliegbar ist
     for (const [id, f] of [['#k-fuel-closed', fuelC], ['#k-fuel-open', fuelO]]) {
       $(id).textContent = f ? num(f.used) + ' L' + (id === '#k-fuel-open' && !w.burnOpen ? '*' : '') : '–';
-      $(id).classList.toggle('warn', !!has && !!w && (!f || (f.state !== undefined && f.state !== 'ok')));
+      // gelb: die Reserve wird angegriffen; rot: der Tank reicht nicht oder die Route ist nicht fliegbar
+      $(id).classList.toggle('low', !!f && f.state === 'reserve');
+      $(id).classList.toggle('warn', !!has && !!w && (!f || f.state === 'empty'));
     }
     $('#k-fuel-same').hidden = !(fuelO && !w.burnOpen);
     // Ohne Wind gerechnete Werte dürfen nicht wie eine Vorhersage aussehen
