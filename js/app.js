@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.62'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.63'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -169,13 +169,25 @@
     drawFavs();
   }
 
+  // Wo die freie Karte beginnt: am PC rechts der Leiste, darüber zählt nur, was dort wirklich im Weg ist
+  function freeMap() {
+    const wide = innerWidth >= 820, top = $('#top').getBoundingClientRect();
+    if (!wide) return { wide, left: 0, top: top.bottom };
+    const left = $('#sheet').getBoundingClientRect().right;
+    const above = [top, $('#range-box').getBoundingClientRect()].filter(b => b.height && b.right > left);
+    return { wide, left, top: Math.max(0, ...above.map(b => b.bottom)) };
+  }
+  // Kartenfenster rücken so, dass Leiste und Suche sie nicht verdecken
+  const popup = (options, p, box) => {
+    const { wide, left, top } = freeMap();
+    return L.popup({ autoPanPaddingTopLeft: wide ? [left + 10, top + 10] : [10, 120], autoPanPaddingBottomRight: wide ? [70, 40] : [10, 200], ...options }).setLatLng([p.lat, p.lon]).setContent(box).openOn(map);
+  };
+
   // Ort in die Mitte des sichtbaren Kartenteils rücken (neben Seitenleiste bzw. über dem unteren Bereich)
   function centerOn(p, zoom) {
-    const wide = innerWidth >= 820;
-    const left = wide ? $('#sheet').offsetWidth : 0;
+    const { wide, left, top } = freeMap();
     // Höhe des eingeklappten Bereichs (er kann gerade noch nach unten gleiten)
     const bottom = wide ? 0 : $('#summary').offsetHeight + $('#actions').offsetHeight;
-    const top = $('#top').getBoundingClientRect().bottom;
     const at = map.project([p.lat, p.lon], zoom).subtract([left / 2, (top - bottom) / 2]);
     // ohne Animation: ein gleich folgendes Popup würde sie sonst abbrechen
     map.setView(map.unproject(at, zoom), zoom, { animate: false });
@@ -250,7 +262,7 @@
         act('Als Startplatz', () => setStart(p)),
         route.start && act('Zur Route hinzufügen', () => addPoint(p)),
         fav ? act('Aus Favoriten entfernen', () => removeFav(p)) : act([lineIcon(STAR, 'star'), 'Als Favorit merken'], () => addFav(p))));
-    L.popup({ offset: [0, -4], autoPan, autoPanPaddingTopLeft: [10, 120], autoPanPaddingBottomRight: [10, 200] }).setLatLng([p.lat, p.lon]).setContent(box).openOn(map);
+    popup({ offset: [0, -4], autoPan }, p, box);
   }
 
   // ---------- Eigener Standort ----------
@@ -361,7 +373,7 @@
       el('b', {}, `Punkt ${i + 1}` + (p.name ? ` (${p.name})` : '')),
       el('small', {}, 'Zum Verschieben ziehen'),
       el('div', {}, el('button', { class: 'btn', onclick: () => { map.closePopup(); removePoint(i); } }, 'Punkt löschen')));
-    L.popup({ offset: [0, -12] }).setLatLng([p.lat, p.lon]).setContent(box).openOn(map).on('remove', () => { if (selected === i) selected = null; });
+    popup({ offset: [0, -12] }, p, box).on('remove', () => { if (selected === i) selected = null; });
   }
 
   function startMenu() {
@@ -374,7 +386,7 @@
         route.points.length > 0 && !route.closed && act('Zurück zum Start', () => edit(() => { route.closed = true; })),
         isFav(p) ? act('Aus Favoriten entfernen', () => removeFav(p)) : act([lineIcon(STAR, 'star'), 'Als Favorit merken'], () => nameDialog(p.name || '', n => addFav(p, n))),
         act('Route löschen', clearRoute)));
-    L.popup({ offset: [0, -14] }).setLatLng([p.lat, p.lon]).setContent(box).openOn(map);
+    popup({ offset: [0, -14] }, p, box);
   }
 
   const clearRoute = () => edit(() => { route = { start: null, points: [], closed: false }; });
@@ -1480,16 +1492,16 @@
   function fitRoute(points) {
     const all = points || pts().map(p => [p.lat, p.lon]);
     if (!all.length) return;
-    const wide = innerWidth >= 820;
     // Platz für die Bedienelemente, die über der Karte liegen
-    let top = $('#top').getBoundingClientRect().bottom + 16;
+    const { wide, left, top: covered } = freeMap();
+    let top = covered + (wide ? 40 : 16);
     let bottom = wide ? 40 : $('#summary').offsetHeight + $('#actions').offsetHeight + 80;
     map.closePopup();
     // In sehr niedrigen Fenstern bleibt sonst kein Platz für die Karte selbst
     const k = Math.min(1, (map.getSize().y - 80) / (top + bottom));
     top *= k;
     bottom *= k;
-    map.fitBounds(all, { paddingTopLeft: [wide ? $('#sheet').offsetWidth + 30 : 30, top], paddingBottomRight: [30, bottom], maxZoom: 14 });
+    map.fitBounds(all, { paddingTopLeft: [left + 30, top], paddingBottomRight: [30, bottom], maxZoom: 14 });
   }
 
   // ---------- Bedienung ----------
