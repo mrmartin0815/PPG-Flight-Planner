@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.51'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.52'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -1125,8 +1125,31 @@
       }
     }, Object.entries(Data.MODELS).map(([id, m]) => el('option', { value: id }, m.name)));
     modelSelect.value = model;
-    const section = (title, ...content) => el('section', { class: 'card' }, el('h3', {}, title), ...content);
+    // Abschnitte zum Auf- und Zuklappen wie in der Leiste; das Gerät merkt sich den Stand
+    const folds = store.get('folds', {}), boxes = [];
+    const fold = el('button', { type: 'button' });
+    const anyFolded = () => boxes.some(b => !b.open);
+    const labelFold = () => { fold.textContent = anyFolded() ? 'Alle aufklappen' : 'Alle zuklappen'; };
+    fold.addEventListener('click', () => {
+      const open = anyFolded();
+      for (const b of boxes) b.open = open;
+      labelFold();
+    });
+    const section = (title, ...content) => {
+      const id = 'set ' + title, box = el('details', { class: 'fold' }, el('summary', {}, title), ...content);
+      box.open = folds[id] !== false;
+      box.addEventListener('toggle', () => {
+        labelFold();
+        // frisch gelesen, damit der Stand der Leiste nicht überschrieben wird
+        const now = store.get('folds', {});
+        now[id] = box.open;
+        store.set('folds', now);
+      });
+      boxes.push(box);
+      return box;
+    };
     openDialog('Einstellungen',
+      el('div', { class: 'fold-all' }, fold),
       section('Favoriten',
         favList,
         ls, found,
@@ -1174,6 +1197,7 @@
           'Gelände: Terrain Tiles bei AWS (Quellen auf der Infoseite). ',
           'Flugplätze: ', el('a', { href: 'https://www.openaip.net/', target: '_blank', rel: 'noopener' }, 'openAIP'), ' (CC BY-NC 4.0) und ', el('a', { href: 'https://ourairports.com/data/', target: '_blank', rel: 'noopener' }, 'OurAirports'), ' (gemeinfrei). Karten: OpenStreetMap, OpenTopoMap, Esri. ',
           'Deine Schirme, Favoriten und Routen bleiben auf diesem Gerät. Wind- und Kartendienste erhalten die Koordinaten, die sie zum Antworten brauchen.')));
+    labelFold();
     dlg.classList.add('page');
   }
 
@@ -1383,7 +1407,7 @@
       labelFold();
       if (folds[box.id] === box.open) return;
       folds[box.id] = box.open;
-      store.set('folds', folds);
+      store.set('folds', { ...store.get('folds', {}), [box.id]: box.open });
       // Das Höhenprofil kennt seine Breite erst, wenn es sichtbar ist
       if (box.id === 'profile') { if (!box.open) profileAt = null; render(); }
     });
