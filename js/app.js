@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.50'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.51'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -561,7 +561,8 @@
     $('#wind-card').hidden = nilWind && !(fuelC || fuelO);
     $('#wind-title').textContent = nilWind ? 'Benzin' : 'Wind und Benzin';
     // Zugeklappte Kacheln sagen in der Überschrift, was gewählt ist
-    $('#wing-info').textContent = `${w ? w.name + ' · ' : ''}${fmtHeight(height)} über Start`;
+    $('#wing-info').textContent = w ? w.name : '';
+    $('#height-info').textContent = `${fmtHeight(height)} über Start`;
     const day = $('#day').selectedOptions[0];
     $('#when-info').textContent = nilWind ? 'Nullwind' : day ? `${day.textContent}, ${clock(departure())}` : '';
     $('#legs-title').textContent = nilWind ? 'Abschnitte' : 'Abschnitte mit Gegen- und Rückenwind';
@@ -691,7 +692,7 @@
   let profileAt = null; // gewählte Stelle in Metern ab Start
 
   function renderProfile(all, base) {
-    const card = $('#profile'), box = $('#profile-chart');
+    const card = $('#profile-view'), box = $('#profile-chart');
     card.hidden = !(terrain && base != null && all.length > 1);
     spot.clearLayers();
     if (card.hidden) { box.replaceChildren(); return; }
@@ -757,7 +758,7 @@
     pick(profileAt != null && profileAt <= total ? profileAt : null);
   }
   // Breite kann sich ändern (Drehen, Fenstergröße)
-  new ResizeObserver(() => { if (!$('#profile').hidden && $('#profile-chart svg') && Math.abs($('#profile-chart').clientWidth - $('#profile-chart svg').width.baseVal.value) > 2) render(); }).observe($('#profile-chart'));
+  new ResizeObserver(() => { if (!$('#profile-view').hidden && $('#profile-chart svg') && Math.abs($('#profile-chart').clientWidth - $('#profile-chart svg').width.baseVal.value) > 2) render(); }).observe($('#profile-chart'));
 
   function renderLegs(all, fc, fo, wind) {
     $('#legs').hidden = !(fc && fo);

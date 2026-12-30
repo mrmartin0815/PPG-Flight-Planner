@@ -109,23 +109,23 @@
     </details>
 
     <details class="fold" id="wing-box" open>
-      <summary><span>Motorschirm und Flughöhe <small class="fold-info" id="wing-info"></small></span></summary>
-    <label class="field">Motorschirm
-      <select id="wing"></select>
-    </label>
+      <summary><span>Motorschirm <small class="fold-info" id="wing-info"></small></span></summary>
+    <div class="field"><select id="wing" aria-label="Motorschirm"></select></div>
 
+    </details>
+
+    <details class="fold" id="profile" open>
+      <summary><span>Flughöhe und Höhenprofil <small class="fold-info" id="height-info"></small></span></summary>
     <div class="field">
       <div class="row"><label for="height">Geplante Flughöhe über Start</label><b id="height-v"></b></div>
       <input id="height" type="range" min="100" max="1000" step="50">
       <p id="clearance" class="sub"></p>
     </div>
-    </details>
-
-    <details class="fold" id="profile" open hidden>
-      <summary>Höhenprofil</summary>
+    <div id="profile-view" hidden>
       <div class="row"><span class="legend"><i class="k-flight"></i>Flughöhe <i class="k-ground"></i><span id="profile-unit">Gelände (m AMSL)</span></span></div>
       <div id="profile-chart"></div>
       <p id="profile-read" class="sub" aria-live="polite"></p>
+    </div>
     </details>
 
     <details class="fold" id="wind-card" open>
