@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.62'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.63'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -957,10 +957,13 @@
     const windText = x => `Wind ${fmtSpeed(x.wind.speed)} ${dirName(x.wind.dir)}`;
     if (top == null) box.append(el('p', { class: 'note warn' }, 'Keine Höhenvorschläge, solange das Gelände nicht geprüft ist.'));
     else if (r.rows.every(x => x.low)) box.append(el('p', { class: 'note bad' }, `Bis ${fmtHeight(1000)} über Start gibt es keine Höhe mit ${fmtHeight(SUGGEST)} Abstand zum Gelände (höchster Punkt ${fmtHeight(top)} AMSL). Deshalb kein Vorschlag.`));
-    else if (has ? !r.fastest : thermal && !r.calmest) box.append(el('p', { class: 'note warn' }, has ? 'Kein Höhenvorschlag: Mit Trimmer langsam ist die Route in keiner dieser Höhen fliegbar, oder der Wind dort ist unsicher.' : 'Keine Höhe lässt sich vorschlagen: Der Wind dort ist unsicher.'));
+    else if (has ? !r.fastest : thermal && !r.calmest && !r.noCalm) box.append(el('p', { class: 'note warn' }, has ? 'Kein Höhenvorschlag: Mit Trimmer langsam ist die Route in keiner dieser Höhen fliegbar, oder der Wind dort ist unsicher.' : 'Keine Höhe lässt sich vorschlagen: Der Wind dort ist unsicher.'));
     // Ohne Thermikdaten wäre jedes "ruhig" geraten
     if (!thermal) box.append(el('p', { class: 'note warn' }, 'Thermik nicht verfügbar: kein Vorschlag „Ruhigste Luft“. ',
       el('button', { class: 'btn small', onclick: () => { loadEnvironment(); render(); } }, 'Erneut versuchen')));
+    if (top != null && thermal && r.noCalm) box.append(el('p', { class: 'note warn' }, r.noCalm === 'wind'
+      ? 'Kein Vorschlag „Ruhigste Luft“: Auch in der besten Höhe ist der Wind so stark wie Trimmer langsam oder stärker.'
+      : 'Kein Vorschlag „Ruhigste Luft“: Auch die beste Höhe wäre noch unruhig.'));
     if (top != null && has && r.fastest) box.append(card('Kürzeste Flugzeit (Trimmer langsam)', r.fastest, `${dur(r.fastest.hours)}, ${windText(r.fastest)}`));
     if (top != null && thermal && r.calmest) box.append(card('Ruhigste Luft (Beta, Schätzung)', r.calmest, `${CALM[r.calmest.calm]}, ${windText(r.calmest)}` + (has ? `, ${dur(r.calmest.hours)}` : '')));
     box.append(el('p', { class: 'sub' },

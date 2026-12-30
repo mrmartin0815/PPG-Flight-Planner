@@ -251,3 +251,12 @@ test('Route als Link: hin und zurück bleibt sie gleich, Fremdes wird abgewiesen
   assert.equal(odd.route.start.name, 'a<b>' + 'x'.repeat(56));
   assert.deepEqual([odd.route.closed, odd.height, odd.departure], [false, null, null]);
 });
+
+test('„Ruhigste Luft“: kein Vorschlag bei starkem Wind, auch ohne Wegpunkte', () => {
+  const profile = speed => ({ levels: [{ z: 10, u: speed, v: 0 }, { z: 3000, u: speed, v: 0 }], gust: null, surface: null });
+  const opts = { pts: [start], startElev: 0, airspeed: 40, thermal: { blh: 100, top: 100, w: 0 } };
+  const strong = L.compareHeights({ ...opts, profile: profile(74) });
+  assert.deepEqual([strong.calmest, strong.noCalm], [null, 'wind']);
+  const light = L.compareHeights({ ...opts, profile: profile(8) });
+  assert.ok(light.calmest && light.noCalm === null);
+});
