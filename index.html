@@ -18,7 +18,7 @@
 
 <div id="top">
   <div class="bar">
-    <input id="q" type="search" placeholder="Flugplatz, ICAO oder Koordinaten" autocomplete="off" enterkeyhint="search" aria-label="Flugplatz suchen">
+    <input id="q" type="search" placeholder="Flugplatz oder ICAO" autocomplete="off" enterkeyhint="search" aria-label="Flugplatz suchen">
     <button id="btn-info" class="round" title="Informationen zur App" aria-label="Informationen zur App">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg>
     </button>
@@ -38,6 +38,9 @@
 <div id="hint" role="status" aria-live="polite"></div>
 
 <section id="sheet">
+  <button id="btn-locate" class="round" title="Mein Standort" aria-label="Karte auf meinen Standort zentrieren">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+  </button>
   <button id="summary" aria-expanded="false" aria-controls="body">
     <span class="grip"></span>
     <span class="kpi"><small>Strecke</small><b id="k-dist">–</b></span>
@@ -124,6 +127,7 @@
       <li>Oben nach Flugplatz, ICAO-Kennung oder Koordinaten suchen, oder direkt auf die Karte tippen.</li>
       <li>Flugplätze erscheinen als Punkte, sobald du nah genug heranzoomst. Welche Arten, stellst du in den Einstellungen ein.</li>
       <li>Favoriten merkst du dir im Fenster eines Platzes oder in den Einstellungen.</li>
+      <li>Der Knopf mit dem Fadenkreuz zentriert die Karte auf deinen Standort. Den blauen Punkt antippen, um dort zu starten.</li>
     </ul>
     <h3>Wegpunkte</h3>
     <ul>

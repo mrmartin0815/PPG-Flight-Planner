@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.10'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.11'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -195,6 +195,31 @@
         route.start && act('Zur Route hinzufügen', () => addPoint(p)),
         fav ? act('Aus Favoriten entfernen', () => removeFav(p)) : act('★ Als Favorit merken', () => addFav(p))));
     L.popup({ offset: [0, -4], autoPan, autoPanPaddingTopLeft: [10, 120], autoPanPaddingBottomRight: [10, 200] }).setLatLng([p.lat, p.lon]).setContent(box).openOn(map);
+  }
+
+  // ---------- Eigener Standort ----------
+  const meLayer = L.layerGroup().addTo(map);
+  function flash(text) {
+    $('#hint').textContent = text;
+    setTimeout(render, 6000);
+  }
+  function locate() {
+    const button = $('#btn-locate');
+    if (!navigator.geolocation) { flash('Dieses Gerät liefert keinen Standort.'); return; }
+    button.disabled = true;
+    navigator.geolocation.getCurrentPosition(pos => {
+      button.disabled = false;
+      const p = { lat: pos.coords.latitude, lon: pos.coords.longitude, title: 'Mein Standort' };
+      meLayer.clearLayers();
+      L.circle([p.lat, p.lon], { radius: pos.coords.accuracy, weight: 1, color: '#1a73e8', fillOpacity: 0.12, interactive: false }).addTo(meLayer);
+      L.circleMarker([p.lat, p.lon], { radius: 9, weight: 3, color: '#fff', fillColor: '#1a73e8', fillOpacity: 1, bubblingMouseEvents: false })
+        .on('click', () => showPlace(p)).addTo(meLayer);
+      map.closePopup();
+      centerOn(p, Math.max(map.getZoom(), 13));
+    }, err => {
+      button.disabled = false;
+      flash(err.code === 1 ? 'Standort gesperrt. Erlaube der Seite in den Browser-Einstellungen den Zugriff.' : 'Standort nicht gefunden. Ist die Ortung eingeschaltet?');
+    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 });
   }
 
   // ---------- Route ändern ----------
@@ -782,6 +807,7 @@
   $('#layers').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setLayer(b.dataset.layer); });
   $('#btn-settings').addEventListener('click', settings);
   $('#btn-info').addEventListener('click', infoDialog);
+  $('#btn-locate').addEventListener('click', locate);
   $('#dlg-x').addEventListener('click', closeDialog);
   $('#q').addEventListener('input', showResults);
   $('#q').addEventListener('focus', showResults);
