@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.18'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.19'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -586,7 +586,7 @@
       el('button', { class: 'btn small', disabled: row.agl === height, onclick: () => setHeight(row.agl) }, row.agl === height ? 'Gewählt' : 'Übernehmen'));
     const windText = x => `Wind ${Math.round(x.wind.speed)} km/h ${dirName(x.wind.dir)}`;
     if (has && r.fastest) box.append(card('Kürzeste Flugzeit (Trimmer langsam)', r.fastest, `${dur(r.fastest.hours)}, ${windText(r.fastest)}`));
-    if (r.calmest) box.append(card('Ruhigste Luft (Schätzung)', r.calmest, `${CALM[Logic.calmClass(r.calmest.rough)]}, ${windText(r.calmest)}` + (has ? `, ${dur(r.calmest.hours)}` : '')));
+    if (r.calmest) box.append(card('Ruhigste Luft (Beta, Schätzung)', r.calmest, `${CALM[Logic.calmClass(r.calmest.rough)]}, ${windText(r.calmest)}` + (has ? `, ${dur(r.calmest.hours)}` : '')));
     box.append(el('p', { class: 'sub', style: 'margin:-2px 4px 10px' },
       thermal && thermal.w > 0.5 ? `Thermik bis etwa ${Math.round(thermal.blh)} m über Grund (GFS). ` : '',
       '„Ruhig“ ist eine Faustformel aus Windstärke, Windscherung, Bodenböen und Thermik.'));
