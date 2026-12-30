@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.44'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.45'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -756,7 +756,7 @@
       else clearance = `Kleinster Abstand zum Gelände: ${fmtHeight(gap)}${where} (Gelände ${fmtHeight(worst.elev)} AMSL).`;
     }
     $('#clearance').textContent = !useTerrain && route.start ? 'Gelände entlang der Route nicht geprüft (in den Einstellungen ausgeschaltet).' : glue(clearance);
-    if (profile && base != null && Logic.windUnsure(profile, base + height)) add('warn', 'Wind in dieser Höhe unsicher: Die Mitte des Routengebiets liegt höher als deine Flughöhe.');
+    if (profile && base != null && Logic.windUnsure(profile, base + height)) add('warn', `Wind in dieser Höhe unsicher: Die Mitte des Routengebiets liegt höher als deine Flughöhe (${fmtHeight(base + height)} AMSL).`);
     if (route.start && !nilWind) {
       const s = sunAtStart(), dep = departure(), end = landing(all, fc, fo, w);
       if (s.dawn != null && (dep < s.dawn || end > s.dusk)) add('bad', `Nacht: ${dep < s.dawn ? 'Abflug vor der Morgendämmerung' : `Landung etwa ${clock(end)}, nach der Abenddämmerung (${clock(s.dusk)})`}.`);
@@ -814,7 +814,7 @@
     }
     if (wind && base != null) {
       const top = Logic.maxWind(profile, base, base + height);
-      check(top.speed, 'alt', `Höhenwind bis ${fmtHeight(height)}: ${fmtSpeed(top.speed)}`);
+      check(top.speed, 'alt', `Höhenwind bis ${fmtHeight(base + height)} AMSL: ${fmtSpeed(top.speed)}`);
     }
     const sh = profile && Logic.shear(profile, limits);
     if (sh) add('warn', sh.from != null ? `Scherwind: Der Wind dreht bis ${fmtHeight(sh.z)} über Grund von ${dirName(sh.from)} auf ${dirName(sh.to)}.`
