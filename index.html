@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#e9f0f4">
+<meta name="format-detection" content="telephone=no">
+<meta name="mobile-web-app-capable" content="yes">
+<title>PPG Flugplaner</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="map" aria-label="Karte"></div>
+
+<div id="top">
+  <div class="bar">
+    <input id="q" type="search" placeholder="Flugplatz, ICAO oder Koordinaten" autocomplete="off" enterkeyhint="search" aria-label="Flugplatz suchen">
+    <button id="btn-settings" class="round" title="Einstellungen" aria-label="Einstellungen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+    </button>
+  </div>
+  <div id="results" role="listbox" hidden></div>
+  <div class="seg" id="layers" role="group" aria-label="Kartenansicht">
+    <button data-layer="map">Karte</button>
+    <button data-layer="sat">Satellit</button>
+    <button data-layer="topo">Topo</button>
+  </div>
+</div>
+
+<div id="hint" role="status" aria-live="polite"></div>
+
+<section id="sheet">
+  <button id="summary" aria-expanded="false" aria-controls="body">
+    <span class="grip"></span>
+    <span class="kpi"><small>Strecke</small><b id="k-dist">–</b></span>
+    <span class="kpi"><small>Trimmer zu</small><b id="k-closed">–</b></span>
+    <span class="kpi"><small>Trimmer offen</small><b id="k-open">–</b></span>
+    <span class="kpi"><small>Benzin</small><b id="k-fuel">–</b></span>
+  </button>
+  <div id="actions">
+    <button id="btn-close" class="btn primary">Zurück zum Start</button>
+    <button id="btn-undo" class="btn">Rückgängig</button>
+    <button id="btn-export" class="btn">Export</button>
+  </div>
+  <div id="body">
+    <div id="warnings"></div>
+
+    <label class="field">Motorschirm
+      <select id="wing"></select>
+    </label>
+
+    <div class="field">
+      <div class="row"><label for="height">Geplante Flughöhe über Start</label><b id="height-v"></b></div>
+      <input id="height" type="range" min="100" max="1000" step="50">
+    </div>
+
+    <div class="two">
+      <label class="field">Abflugtag<select id="day"></select></label>
+      <label class="field">Abflugzeit<input id="time" type="time" step="900"></label>
+    </div>
+
+    <div class="card" id="wind-card">
+      <div id="wind-now">Setze zuerst einen Startplatz.</div>
+      <div id="nowind" class="sub"></div>
+      <div id="fuel-detail" class="sub"></div>
+    </div>
+
+    <details id="legs">
+      <summary>Abschnitte mit Gegen- und Rückenwind</summary>
+      <div id="leg-table"></div>
+    </details>
+
+    <div id="optimum"></div>
+
+    <details id="heights">
+      <summary>Alle Höhen vergleichen</summary>
+      <div id="height-table"></div>
+    </details>
+
+    <div class="buttons">
+      <button id="btn-routes" class="btn">Meine Routen</button>
+      <button id="btn-clear" class="btn">Route löschen</button>
+    </div>
+    <p class="sub">Nur eine Planungshilfe, alle Angaben ohne Gewähr. Lufträume, Hindernisse und NOTAM zeigt die App nicht: Prüfe sie vor jedem Flug selbst.</p>
+  </div>
+</section>
+
+<dialog id="dlg" aria-labelledby="dlg-title">
+  <div class="dlg-head">
+    <h2 id="dlg-title"></h2>
+    <button id="dlg-x" class="round" aria-label="Schließen">✕</button>
+  </div>
+  <div id="dlg-body"></div>
+</dialog>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="js/logic.js"></script>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

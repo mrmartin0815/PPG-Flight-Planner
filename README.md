@@ -1,0 +1,40 @@
+# PPG Flight Planner
+
+Routenplanung für Paramotorflüge: eine PWA in reinem HTML, CSS und JavaScript, ohne Build-Schritt.
+
+## Funktionen
+
+- Karte, Satellit und Topo; Flugplätze in Europa als Marker, Suche nach Name, ICAO-Kennung oder Koordinaten
+- Route per Touch oder Maus: Punkte setzen, verschieben, löschen, dazwischen einfügen, zurück zum Start
+- Flugzeit mit geschlossenem und offenem Trimmer, Gegen- und Rückenwind je Abschnitt
+- Abflugtag und -zeit, Höhenvergleich mit kürzester Flugzeit und ruhigster Luft
+- Benzinbedarf mit Reserve, Warnung bei zu wenig Sprit oder zu wenig Abstand zum Gelände
+- Export als XCTrack (`.xctsk`), GPX, KML und CUP
+- Motorschirme, Favoriten und Routen werden nur auf dem Gerät gespeichert
+
+## Lokal starten
+
+    python3 -m http.server 8000
+
+Dann `http://localhost:8000` öffnen. Tests: `node --test test/*.test.js`
+
+## Flugplatzliste neu erzeugen
+
+`airports.csv` und `runways.csv` von [OurAirports](https://github.com/davidmegginson/ourairports-data) laden, dann
+`python3 tools/build-airfields.py airports.csv runways.csv`.
+
+Nach Änderungen an den App-Dateien in `sw.js` die Versionsnummer `NAME` erhöhen.
+
+## Noch offen
+
+- Android-Hülle (WebView) mit direktem Teilen an XCTrack
+- Lufträume, Hindernisse (Masten, Windkraftanlagen)
+- Flugplätze deutlicher hervorheben
+- Weitere Sprachen und Einheiten
+
+## Daten
+
+Wind und Gelände: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, frei nur für nicht-kommerzielle Nutzung), Modelle DWD ICON und NOAA GFS.
+Flugplätze: OurAirports (gemeinfrei). Karten: OpenStreetMap, OpenTopoMap, Esri World Imagery. Kartenbibliothek: Leaflet (BSD-2, siehe `vendor/leaflet/LICENSE`).
+
+**Nur eine Planungshilfe, alle Angaben ohne Gewähr.**

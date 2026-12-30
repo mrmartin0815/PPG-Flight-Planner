@@ -1,0 +1,712 @@
+/* global L, Logic, Data */
+(function () {
+  'use strict';
+
+  const $ = s => document.querySelector(s);
+  const store = Data.store;
+
+  // Kleines DOM-Hilfsmittel. Texte laufen immer über textContent, nie über innerHTML.
+  function el(tag, attrs, ...kids) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+      else if (k === 'class') n.className = v;
+      else if (k in n && typeof v !== 'string') n[k] = v;
+      else n.setAttribute(k, v);
+    }
+    n.append(...kids.flat().filter(k => k != null && k !== false));
+    return n;
+  }
+
+  // ---------- Zustand ----------
+  const TYPES = { L: 'Große Flughäfen', M: 'Mittlere Flughäfen', S: 'Kleine Flugplätze', G: 'Graspisten', H: 'Heliports', O: 'Sonstige (Ballon, Wasser)' };
+  let wings = store.get('wings', [{ id: 'w1', name: 'Ozone Spyder 4', closed: 40, open: 50, burn: 4.5, burnOpen: null, tank: 11.5 }]);
+  let wingId = store.get('wingId', wings[0] && wings[0].id);
+  let reserveMin = store.get('reserve', 30);
+  let types = store.get('types', ['L', 'M', 'S', 'G']);
+  let favs = store.get('favs', []);
+  let routes = store.get('routes', []);
+  let route = store.get('current', { start: null, points: [], closed: false });
+  let height = store.get('height', 300);
+  let fields = [];
+  const history = [];
+  let selected = null; // Index des ausgewählten Wegpunkts
+
+  let wx = null, wxState = 'idle', wxKey = '', wxAt = null;
+  let startElev = null, terrain = null, routeSeq = 0;
+
+  const wing = () => wings.find(w => w.id === wingId) || wings[0];
+  const pts = () => Logic.routePoints(route.start, route.points, route.closed);
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+  // ---------- Formate ----------
+  const num = (v, d = 1) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const km = m => num(m / 1000, m < 100000 ? 1 : 0) + ' km';
+  const dur = h => {
+    if (h == null) return '–';
+    const min = Math.round(h * 60);
+    return min < 60 ? min + ' min' : Math.floor(min / 60) + ':' + String(min % 60).padStart(2, '0') + ' h';
+  };
+  const DIR = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'];
+  const dirName = d => DIR[Math.round(d / 45) % 8];
+  // Pfeil zeigt, wohin der Wind weht
+  const arrow = d => el('span', { class: 'arrow', style: `transform:rotate(${Math.round(d)}deg)`, 'aria-hidden': 'true' }, '↓');
+
+  // ---------- Karte ----------
+  const view = store.get('view', { lat: 48.6, lon: 9.4, zoom: 9 });
+  const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([view.lat, view.lon], view.zoom);
+  map.attributionControl.setPosition('topright');
+  if (matchMedia('(pointer: fine)').matches) L.control.zoom({ position: 'topright' }).addTo(map);
+  L.control.scale({ imperial: false, position: 'topright' }).addTo(map);
+
+  const LAYERS = {
+    map: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }),
+    sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Bilder © Esri, Maxar, Earthstar Geographics' }),
+    topo: L.tileLayer('https://a.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 19, maxNativeZoom: 17, attribution: '© OpenStreetMap, SRTM | © <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)' })
+  };
+  let layer = null;
+  function setLayer(id) {
+    if (!LAYERS[id]) id = 'map';
+    if (layer) map.removeLayer(layer);
+    layer = LAYERS[id].addTo(map);
+    store.set('layer', id);
+    document.querySelectorAll('#layers button').forEach(b => b.setAttribute('aria-pressed', b.dataset.layer === id));
+  }
+
+  const fieldLayer = L.layerGroup().addTo(map), favLayer = L.layerGroup().addTo(map), routeLayer = L.layerGroup().addTo(map);
+  const canvas = L.canvas({ tolerance: 10 });
+
+  const fieldPoint = f => ({ lat: f[2], lon: f[3], name: f[0], title: f[1], field: true });
+
+  function drawFields() {
+    fieldLayer.clearLayers();
+    if (map.getZoom() < 8) return;
+    const b = map.getBounds().pad(0.1);
+    let n = 0;
+    for (const f of fields) {
+      if (!types.includes(f[4]) || !b.contains([f[2], f[3]])) continue;
+      L.circleMarker([f[2], f[3]], { renderer: canvas, radius: 7, color: '#fff', weight: 2, fillColor: f[4] === 'H' ? '#7a4bb5' : '#0b5a8a', fillOpacity: 1, bubblingMouseEvents: false })
+        .on('click', () => showPlace(fieldPoint(f))).addTo(fieldLayer);
+      if (++n >= 700) break;
+    }
+  }
+
+  function drawFavs() {
+    favLayer.clearLayers();
+    for (const f of favs) {
+      L.marker([f.lat, f.lon], { icon: L.divIcon({ className: '', html: '<div class="fav">★</div>', iconSize: [30, 30] }), title: f.title || f.name, keyboard: false })
+        .on('click', () => showPlace(f)).addTo(favLayer);
+    }
+  }
+
+  const isFav = p => favs.find(f => Math.abs(f.lat - p.lat) < 1e-4 && Math.abs(f.lon - p.lon) < 1e-4);
+  function addFav(p, name) {
+    if (!isFav(p)) favs.push({ id: uid(), name: name || p.name, title: name || p.title || p.name, lat: p.lat, lon: p.lon });
+    store.set('favs', favs);
+    drawFavs();
+  }
+  function removeFav(p) {
+    favs = favs.filter(f => f !== isFav(p));
+    store.set('favs', favs);
+    drawFavs();
+  }
+
+  // Popup zu einem Flugplatz, Favoriten oder Suchtreffer
+  function showPlace(p) {
+    const fav = isFav(p);
+    const act = (label, fn) => el('button', { class: 'btn', onclick: () => { map.closePopup(); fn(); } }, label);
+    const box = el('div', { class: 'pop' },
+      el('b', {}, p.title || p.name),
+      el('small', {}, p.title && p.title !== p.name ? p.name : `${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}`),
+      el('div', {},
+        act('Als Startplatz', () => setStart(p)),
+        route.start && act('Zur Route hinzufügen', () => addPoint(p)),
+        fav ? act('Aus Favoriten entfernen', () => removeFav(p)) : act('★ Als Favorit merken', () => addFav(p))));
+    L.popup({ offset: [0, -4], autoPanPaddingTopLeft: [10, 120], autoPanPaddingBottomRight: [10, 200] }).setLatLng([p.lat, p.lon]).setContent(box).openOn(map);
+  }
+
+  // ---------- Route ändern ----------
+  const snapshot = () => JSON.stringify(route);
+  function remember() {
+    history.push(snapshot());
+    if (history.length > 60) history.shift();
+  }
+  function changed() {
+    selected = null;
+    store.set('current', route);
+    drawRoute();
+    update();
+  }
+  function edit(fn) { remember(); fn(); changed(); }
+  function undo() {
+    if (!history.length) return;
+    route = JSON.parse(history.pop());
+    map.closePopup();
+    changed();
+  }
+  const clean = p => ({ lat: p.lat, lon: p.lon, ...(p.name ? { name: p.name } : {}) });
+  const setStart = p => edit(() => { route.start = clean(p); });
+  const addPoint = p => edit(() => { route.points.push(clean(p)); });
+  const insertPoint = (i, p) => edit(() => { route.points.splice(i, 0, clean(p)); });
+  const removePoint = i => edit(() => { route.points.splice(i, 1); if (!route.points.length) route.closed = false; });
+
+  const icon = (cls, text, size) => L.divIcon({ className: '', html: `<div class="${cls}">${text}</div>`, iconSize: [size, size] });
+
+  function drawRoute() {
+    routeLayer.clearLayers();
+    if (!route.start) return;
+    const all = pts();
+    const line = all.map(p => [p.lat, p.lon]);
+    if (all.length > 1) {
+      L.polyline(line, { color: '#fff', weight: 8, opacity: 0.9, interactive: false }).addTo(routeLayer);
+      L.polyline(line, { color: '#d6006c', weight: 4, interactive: false }).addTo(routeLayer);
+    }
+    for (let i = 0; i + 1 < all.length; i++) {
+      const a = all[i], b = all[i + 1];
+      // breite unsichtbare Linie: Antippen fügt an dieser Stelle einen Punkt ein
+      L.polyline([[a.lat, a.lon], [b.lat, b.lon]], { weight: 24, opacity: 0, bubblingMouseEvents: false })
+        .on('click', e => insertPoint(i, { lat: e.latlng.lat, lon: e.latlng.lng })).addTo(routeLayer);
+      const pa = map.latLngToLayerPoint([a.lat, a.lon]), pb = map.latLngToLayerPoint([b.lat, b.lon]);
+      if (pa.distanceTo(pb) > 80) {
+        const mid = map.layerPointToLatLng(pa.add(pb).divideBy(2));
+        const h = L.marker(mid, { icon: icon('mid-handle', '', 34), draggable: true, keyboard: false, title: 'Punkt einfügen' }).addTo(routeLayer);
+        h.on('click', () => insertPoint(i, { lat: mid.lat, lon: mid.lng }));
+        h.on('dragend', () => { const q = h.getLatLng(); insertPoint(i, { lat: q.lat, lon: q.lng }); });
+      }
+    }
+    route.points.forEach((p, i) => {
+      const m = L.marker([p.lat, p.lon], { icon: icon('pin' + (selected === i ? ' sel' : ''), i + 1, 30), draggable: true, zIndexOffset: 500, title: `Punkt ${i + 1}` }).addTo(routeLayer);
+      m.on('dragend', () => { const q = m.getLatLng(); edit(() => { route.points[i] = { lat: q.lat, lon: q.lng }; }); });
+      m.on('click', () => pointMenu(i));
+    });
+    const s = L.marker([route.start.lat, route.start.lon], { icon: icon('pin start', 'S', 34), draggable: true, zIndexOffset: 900, title: 'Startplatz' }).addTo(routeLayer);
+    s.on('dragend', () => { const q = s.getLatLng(); setStart({ lat: q.lat, lon: q.lng }); });
+    s.on('click', startMenu);
+  }
+
+  function pointMenu(i) {
+    selected = i;
+    const p = route.points[i];
+    const box = el('div', { class: 'pop' },
+      el('b', {}, `Punkt ${i + 1}` + (p.name ? ` (${p.name})` : '')),
+      el('small', {}, 'Zum Verschieben ziehen'),
+      el('div', {}, el('button', { class: 'btn', onclick: () => { map.closePopup(); removePoint(i); } }, 'Punkt löschen')));
+    L.popup({ offset: [0, -12] }).setLatLng([p.lat, p.lon]).setContent(box).openOn(map).on('remove', () => { if (selected === i) selected = null; });
+  }
+
+  function startMenu() {
+    const p = route.start;
+    const act = (label, fn) => el('button', { class: 'btn', onclick: () => { map.closePopup(); fn(); } }, label);
+    const box = el('div', { class: 'pop' },
+      el('b', {}, 'Startplatz' + (p.name ? `: ${p.name}` : '')),
+      el('small', {}, startElev != null ? `${Math.round(startElev)} m über Meer` : 'Zum Verschieben ziehen'),
+      el('div', {},
+        route.points.length > 0 && !route.closed && act('Zurück zum Start', () => edit(() => { route.closed = true; })),
+        isFav(p) ? act('Aus Favoriten entfernen', () => removeFav(p)) : act('★ Als Favorit merken', () => nameDialog(p.name || '', n => addFav(p, n))),
+        act('Route löschen', clearRoute)));
+    L.popup({ offset: [0, -14] }).setLatLng([p.lat, p.lon]).setContent(box).openOn(map);
+  }
+
+  const clearRoute = () => edit(() => { route = { start: null, points: [], closed: false }; });
+
+  let tapHandler = null; // z. B. Favorit auf der Karte markieren
+  let popupWasOpen = false;
+  map.on('preclick', () => { popupWasOpen = !!document.querySelector('.leaflet-popup'); });
+  map.on('click', e => {
+    $('#results').hidden = true;
+    $('#q').blur();
+    if (popupWasOpen) return; // erstes Antippen schließt nur das Popup
+    const p = { lat: e.latlng.lat, lon: e.latlng.wrap().lng };
+    if (tapHandler) { const h = tapHandler; tapHandler = null; update(); h(p); return; }
+    if (!route.start) setStart(p);
+    else if (route.closed) edit(() => { route.points.push(p); }); // neuer Punkt vor dem Rückweg
+    else addPoint(p);
+  });
+  map.on('zoomend', drawRoute);
+  map.on('moveend', () => {
+    const c = map.getCenter();
+    store.set('view', { lat: c.lat, lon: c.wrap().lng, zoom: map.getZoom() });
+    drawFields();
+  });
+
+  // ---------- Abflugzeit ----------
+  function fillDeparture() {
+    const soon = new Date(Date.now() + 3600e3);
+    soon.setMinutes(0, 0, 0);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const day = $('#day');
+    // forecast_days zählt in UTC, der letzte Tag wäre nur teilweise vorhanden
+    for (let i = 0; i < Data.DAYS - 1; i++) {
+      const d = new Date(today);
+      d.setDate(d.getDate() + i);
+      const label = i === 0 ? 'Heute' : i === 1 ? 'Morgen' : d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
+      day.append(el('option', { value: String(d.getTime()) }, label));
+      if (d.toDateString() === soon.toDateString()) day.value = String(d.getTime());
+    }
+    $('#time').value = String(soon.getHours()).padStart(2, '0') + ':00';
+  }
+  function departure() {
+    const d = new Date(Number($('#day').value));
+    const [h, m] = ($('#time').value || '12:00').split(':').map(Number);
+    d.setHours(h, m, 0, 0);
+    return d.getTime();
+  }
+
+  // ---------- Wetter und Gelände ----------
+  async function loadEnvironment() {
+    const all = pts(), seq = ++routeSeq;
+    if (!all.length) { wx = null; wxState = 'idle'; wxKey = ''; startElev = null; terrain = null; return; }
+    const c = Logic.center(all), key = c.lat.toFixed(2) + ',' + c.lon.toFixed(2);
+    if (key !== wxKey || wxState === 'error' || Date.now() - wxAt > 30 * 60e3) {
+      wxKey = key;
+      wxState = 'loading';
+      wx = null;
+      Data.weather(c).then(w => {
+        if (key !== wxKey) return;
+        wx = w; wxState = 'ok'; wxAt = w.loaded; render();
+      }, () => {
+        if (key !== wxKey) return;
+        wxState = 'error'; render();
+      });
+    }
+    const samples = Logic.samplePath(all, 100);
+    terrain = null;
+    startElev = null;
+    try {
+      const el0 = await Data.elevations([all[0]]);
+      if (seq !== routeSeq) return;
+      startElev = el0[0];
+      render();
+      if (samples.length > 1) {
+        const hs = await Data.elevations(samples);
+        if (seq !== routeSeq) return;
+        terrain = samples.map((s, i) => ({ at: s.at, elev: hs[i] }));
+        render();
+      }
+    } catch {
+      if (seq === routeSeq) render();
+    }
+  }
+
+  let envTimer = null;
+  function update() {
+    routeSeq++; // alte Antworten passen nicht mehr zur Route
+    terrain = null;
+    startElev = null;
+    render();
+    clearTimeout(envTimer);
+    envTimer = setTimeout(loadEnvironment, 400);
+  }
+
+  // ---------- Anzeige ----------
+  function render() {
+    const all = pts(), w = wing(), has = all.length > 1;
+    const base = startElev != null ? startElev : (wx ? wx.wind.elevation : null);
+    const profile = wx ? Logic.profileAt(wx.wind, departure()) : null;
+    const wind = profile && base != null ? Logic.windAt(profile, base + height) : null;
+    const fc = has && w ? Logic.flight(all, w.closed, wind) : null;
+    const fo = has && w ? Logic.flight(all, w.open, wind) : null;
+    const fuelC = fc && Logic.fuel(fc.hours, w.burn, w.tank, reserveMin);
+    const fuelO = fo && Logic.fuel(fo.hours, w.burnOpen || w.burn, w.tank, reserveMin);
+
+    $('#hint').textContent = tapHandler ? 'Tippe auf die Karte, um den Favoriten zu markieren'
+      : !route.start ? 'Startplatz antippen oder oben suchen'
+        : !route.points.length ? 'Jetzt Wegpunkte antippen' : '';
+
+    $('#k-dist').textContent = has ? km(Logic.totalDistance(all)) : '–';
+    $('#k-closed').textContent = fc ? dur(fc.hours) : '–';
+    $('#k-open').textContent = fo ? dur(fo.hours) : '–';
+    $('#k-fuel').textContent = fuelC ? num(fuelC.used) + ' L' : '–';
+    $('#k-closed').classList.toggle('warn', !!fc && fc.hours == null);
+    $('#k-open').classList.toggle('warn', !!fo && fo.hours == null);
+    $('#k-fuel').classList.toggle('warn', !!fuelC && fuelC.state !== undefined && fuelC.state !== 'ok');
+
+    $('#height').value = height;
+    $('#height-v').textContent = `${height} m` + (base != null ? ` = ${Math.round(base + height)} m AMSL` : '');
+    $('#btn-close').disabled = !route.points.length;
+    $('#btn-close').textContent = route.closed ? 'Rückweg entfernen' : 'Zurück zum Start';
+    $('#btn-undo').disabled = !history.length;
+    $('#btn-export').disabled = !has;
+    $('#btn-clear').disabled = !route.start;
+
+    renderWind(all, wind, profile);
+    renderLegs(all, fc, fo, wind);
+    renderNoWind(all, w);
+    renderFuel(fuelC, fuelO);
+    renderWarnings(all, fc, fo, fuelC, fuelO, wind, profile, base);
+    renderOptimum(all, w, profile, base);
+  }
+
+  function renderWind(all, wind, profile) {
+    const box = $('#wind-now');
+    box.replaceChildren();
+    if (!all.length) box.append('Setze zuerst einen Startplatz.');
+    else if (wxState === 'loading' || wxState === 'idle') box.append('Winddaten werden geladen …');
+    else if (wxState === 'error') box.append('Keine Winddaten (kein Netz?). Die Zeiten gelten ohne Wind. ',
+      el('button', { class: 'btn small', onclick: () => { wxKey = ''; loadEnvironment(); render(); } }, 'Erneut versuchen'));
+    else if (!profile) box.append('Für diesen Zeitpunkt gibt es keine Vorhersage. Die Zeiten gelten ohne Wind.');
+    else if (wind) {
+      box.append(el('b', {}, `Wind in ${height} m: ${Math.round(wind.speed)} km/h aus ${dirName(wind.dir)} (${Math.round(wind.dir)}°) `), arrow(wind.dir));
+      const ground = profile.surface && Logic.fromVec(profile.surface);
+      if (ground) box.append(el('div', { class: 'sub' }, `Boden: ${Math.round(ground.speed)} km/h aus ${dirName(ground.dir)}` + (profile.gust != null ? `, Böen ${Math.round(profile.gust)} km/h` : '')));
+      box.append(el('div', { class: 'sub' }, 'DWD ICON über Open-Meteo, für die Mitte des Routengebiets zur Abflugzeit.'));
+    }
+  }
+
+  function renderLegs(all, fc, fo, wind) {
+    $('#legs').hidden = !(fc && fo);
+    if ($('#legs').hidden) return;
+    const label = i => i === 0 ? 'S' : route.closed && i === all.length - 1 ? 'S' : String(i);
+    const rows = fc.parts.map((l, i) => {
+      const t = Math.round(Logic.tailwind(l.course, wind));
+      const time = x => x.gs == null ? '–' : dur(l.dist / 1000 / x.gs);
+      return el('tr', {},
+        el('td', {}, `${label(i)} → ${label(i + 1)}`), el('td', {}, km(l.dist)), el('td', {}, Math.round(l.course) % 360 + '°'),
+        el('td', {}, !wind ? '–' : t === 0 ? '0' : el('span', { class: 'tag c' + (t > 0 ? 0 : 2) }, (t > 0 ? '+' : '−') + Math.abs(t))),
+        el('td', {}, time(l)), el('td', {}, time(fo.parts[i])));
+    });
+    $('#leg-table').replaceChildren(el('table', {},
+      el('tr', {}, ['Abschnitt', 'Länge', 'Kurs', 'Wind', 'Zu', 'Offen'].map(t => el('th', {}, t))), rows),
+      el('p', { class: 'sub', style: 'margin:0 0 12px' }, 'Wind: + Rückenwind, − Gegenwind in km/h. Seitenwind ist in der Zeit mit eingerechnet.'));
+  }
+
+  function renderNoWind(all, w) {
+    $('#nowind').textContent = all.length > 1 && w
+      ? `Ohne Wind: ${dur(Logic.flight(all, w.closed, null).hours)} (Trimmer zu), ${dur(Logic.flight(all, w.open, null).hours)} (offen)` : '';
+  }
+
+  function renderFuel(c, o) {
+    const line = f => f ? `${num(f.used)} L + ${num(f.reserve)} L Reserve = ${num(f.need)} L` : '–';
+    $('#fuel-detail').textContent = c || o ? `Benzin Trimmer zu: ${line(c)}. Offen: ${line(o)}.`
+      + (c && c.tank ? ` Tank ${num(c.tank)} L reicht ${dur(c.endurance)}.` : '') : '';
+  }
+
+  function renderWarnings(all, fc, fo, fuelC, fuelO, wind, profile, base) {
+    const list = [];
+    const add = (cls, text) => list.push(el('div', { class: 'note ' + cls }, text));
+    const w = wing();
+    if (!w) add('warn', 'Lege in den Einstellungen einen Motorschirm an.');
+    if (fc && fc.hours == null) add('bad', fo && fo.hours != null ? 'Mit geschlossenem Trimmer ist die Route bei diesem Wind nicht fliegbar.' : 'Der Wind ist zu stark: Die Route ist so nicht fliegbar.');
+    for (const [f, label] of [[fuelC, 'Trimmer zu'], [fuelO, 'Trimmer offen']]) {
+      if (!f || !f.tank) continue;
+      if (f.state === 'empty') add('bad', `Benzin reicht nicht (${label}): ${num(f.used)} L Verbrauch, Tank ${num(f.tank)} L.`);
+      else if (f.state === 'reserve') add('warn', `Reserve wird angegriffen (${label}): Nach der Landung bleiben ${num(f.left)} L.`);
+    }
+    if (terrain && base != null) {
+      const alt = base + height;
+      const worst = terrain.reduce((a, b) => b.elev > a.elev ? b : a);
+      const gap = Math.round(alt - worst.elev);
+      if (gap < 0) add('bad', `Gelände höher als deine Flughöhe: ${Math.round(worst.elev)} m AMSL bei ${km(worst.at)}.`);
+      else if (gap < 150) add('warn', `Nur ${gap} m über Grund bei ${km(worst.at)} der Strecke (Gelände ${Math.round(worst.elev)} m AMSL).`);
+    }
+    if (profile && profile.gust != null && profile.gust > 25) add('warn', `Böen am Boden bis ${Math.round(profile.gust)} km/h.`);
+    if (w && wind && wind.speed > 0.6 * w.closed) add('warn', `Starker Höhenwind: ${Math.round(wind.speed)} km/h bei ${w.closed} km/h Eigengeschwindigkeit.`);
+    $('#warnings').replaceChildren(...list);
+  }
+
+  const CALM = ['ruhig', 'mäßig', 'unruhig'];
+  const calmTag = s => el('span', { class: 'tag c' + Logic.calmClass(s) }, CALM[Logic.calmClass(s)]);
+
+  function setHeight(h) {
+    height = Math.min(1000, Math.max(100, h));
+    store.set('height', height);
+    render();
+  }
+
+  function renderOptimum(all, w, profile, base) {
+    const box = $('#optimum'), table = $('#height-table');
+    box.replaceChildren();
+    table.replaceChildren();
+    $('#heights').hidden = !(profile && base != null && w);
+    if ($('#heights').hidden) return;
+    const thermal = wx.thermal ? Logic.thermalAt(wx.thermal, departure()) : null;
+    const r = Logic.compareHeights({ pts: all, profile, startElev: base, airspeed: w.closed, thermal });
+    const has = all.length > 1;
+    const card = (title, row, info) => el('div', { class: 'card opt' },
+      el('div', {}, el('small', {}, title), el('b', {}, `${Math.round(row.amsl)} m AMSL`), el('small', {}, `${row.agl} m über Start, ${info}`)),
+      el('button', { class: 'btn small', disabled: row.agl === height, onclick: () => setHeight(row.agl) }, row.agl === height ? 'Gewählt' : 'Übernehmen'));
+    const windText = x => `Wind ${Math.round(x.wind.speed)} km/h ${dirName(x.wind.dir)}`;
+    if (has && r.fastest) box.append(card('Kürzeste Flugzeit (Trimmer zu)', r.fastest, `${dur(r.fastest.hours)}, ${windText(r.fastest)}`));
+    if (r.calmest) box.append(card('Ruhigste Luft (Schätzung)', r.calmest, `${CALM[Logic.calmClass(r.calmest.rough)]}, ${windText(r.calmest)}` + (has ? `, ${dur(r.calmest.hours)}` : '')));
+    box.append(el('p', { class: 'sub', style: 'margin:-2px 4px 10px' },
+      thermal && thermal.w > 0.5 ? `Thermik bis etwa ${Math.round(thermal.blh)} m über Grund (GFS). ` : '',
+      '„Ruhig“ ist eine Faustformel aus Windstärke, Windscherung, Bodenböen und Thermik.'));
+
+    table.append(el('table', {},
+      el('tr', {}, ['Über Start', 'AMSL', 'Wind', has ? 'Dauer' : null, 'Luft'].filter(Boolean).map(t => el('th', {}, t))),
+      r.rows.slice().reverse().map(x => el('tr', { 'data-h': String(x.agl), class: x.agl === height ? 'sel' : null, tabindex: '0', onclick: () => setHeight(x.agl), onkeydown: e => { if (e.key === 'Enter') setHeight(x.agl); } },
+        el('td', {}, x.agl + ' m'), el('td', {}, Math.round(x.amsl) + ' m'),
+        el('td', {}, `${Math.round(x.wind.speed)} ${dirName(x.wind.dir)} `, arrow(x.wind.dir)),
+        has ? el('td', {}, dur(x.hours)) : null,
+        el('td', {}, calmTag(x.rough))))));
+  }
+
+  function fillWings() {
+    const s = $('#wing');
+    s.replaceChildren(...wings.map(w => el('option', { value: w.id }, `${w.name} (${w.closed}/${w.open} km/h)`)));
+    if (wing()) s.value = wing().id;
+  }
+
+  // ---------- Suche ----------
+  function placeRow(p, detail, onPick) {
+    return el('button', { role: 'option', onclick: () => onPick(p) }, el('span', {}, isFav(p) ? '★' : '✈'), el('span', {}, p.title || p.name, el('small', {}, detail)));
+  }
+  const fieldDetail = f => [f[0], f[7], f[6], TYPES[f[4]]].filter(Boolean).join(' · ');
+  function matches(text) {
+    const c = Logic.parseCoords(text);
+    if (c) return [{ p: { ...c, title: `${c.lat.toFixed(5)}, ${c.lon.toFixed(5)}` }, detail: 'Koordinaten' }];
+    const q = Logic.fold(text).trim();
+    const fromFavs = favs.filter(f => !q || Logic.fold(f.name + ' ' + f.title).includes(q)).map(f => ({ p: f, detail: 'Favorit' }));
+    const found = Logic.searchFields(fields, text).map(f => ({ p: fieldPoint(f), detail: fieldDetail(f) })).filter(x => !fromFavs.some(y => y.p === isFav(x.p)));
+    return [...fromFavs, ...found];
+  }
+  function showResults() {
+    const text = $('#q').value, box = $('#results');
+    const list = matches(text);
+    box.replaceChildren(...list.map(x => placeRow(x.p, x.detail, p => {
+      box.hidden = true;
+      $('#q').value = '';
+      $('#q').blur();
+      map.setView([p.lat, p.lon], Math.max(map.getZoom(), 12));
+      showPlace(p);
+    })));
+    if (!list.length && text.trim().length > 1) box.append(el('div', { class: 'item' }, fields.length ? 'Kein Platz gefunden' : 'Flugplatzliste wird geladen …'));
+    box.hidden = !box.children.length;
+  }
+
+  // ---------- Dialoge ----------
+  const dlg = $('#dlg');
+  function openDialog(title, ...content) {
+    $('#dlg-title').textContent = title;
+    $('#dlg-body').replaceChildren(...content.flat().filter(Boolean));
+    if (!dlg.open) dlg.showModal();
+  }
+  const closeDialog = () => dlg.close();
+
+  function nameDialog(value, done) {
+    const input = el('input', { class: 'text', value, maxlength: '40', 'aria-label': 'Name' });
+    openDialog('Name', el('form', { onsubmit: e => { e.preventDefault(); const n = input.value.trim(); if (!n) return; closeDialog(); done(n); } },
+      input, el('div', { class: 'buttons' }, el('button', { class: 'btn primary', type: 'submit' }, 'Speichern'))));
+    input.focus();
+  }
+
+  const field = (label, attrs) => {
+    const input = el('input', attrs);
+    return [el('label', { class: 'field' }, label, input), input];
+  };
+
+  function wingForm(w) {
+    const isNew = !w;
+    w = w || { id: uid(), name: '', closed: 40, open: 50, burn: 4.5, burnOpen: null, tank: 11.5 };
+    const dec = v => v == null ? '' : String(v);
+    const n = (label, value, required) => field(label, { type: 'number', step: 'any', min: '0.1', inputmode: 'decimal', value: dec(value), required });
+    const [ln, name] = field('Name', { class: 'text', value: w.name, required: true, maxlength: '40' });
+    const [lc, closed] = n('km/h Trimmer zu', w.closed, true);
+    const [lo, open] = n('km/h Trimmer offen', w.open, true);
+    const [lb, burn] = n('Liter pro Stunde', w.burn, true);
+    const [lbo, burnOpen] = n('L/h offen (optional)', w.burnOpen, false);
+    const [lt, tank] = n('Tankvolumen in Liter', w.tank, true);
+    openDialog(isNew ? 'Neuer Motorschirm' : 'Motorschirm',
+      el('form', {
+        onsubmit: e => {
+          e.preventDefault();
+          Object.assign(w, { name: name.value.trim() || 'Schirm', closed: +closed.value, open: +open.value, burn: +burn.value, burnOpen: burnOpen.value ? +burnOpen.value : null, tank: +tank.value });
+          if (isNew) { wings.push(w); wingId = w.id; store.set('wingId', wingId); }
+          saveWings();
+          settings();
+        }
+      }, ln, el('div', { class: 'two' }, lc, lo, lb, lbo, lt),
+        el('div', { class: 'buttons' },
+          el('button', { class: 'btn primary', type: 'submit' }, 'Speichern'),
+          el('button', { class: 'btn', type: 'button', onclick: settings }, 'Abbrechen'),
+          !isNew && wings.length > 1 && el('button', { class: 'btn', type: 'button', onclick: () => { wings = wings.filter(x => x !== w); wingId = wings[0].id; store.set('wingId', wingId); saveWings(); settings(); } }, 'Löschen'))));
+  }
+  function saveWings() {
+    store.set('wings', wings);
+    fillWings();
+    render();
+  }
+
+  function settings() {
+    const favList = el('div', { class: 'list' }, favs.map(f => el('div', { class: 'item' },
+      el('span', {}, f.title || f.name, el('small', {}, `${f.lat.toFixed(4)}, ${f.lon.toFixed(4)}`)),
+      el('button', { class: 'btn small', onclick: () => nameDialog(f.title || f.name, n => { f.name = f.title = n; store.set('favs', favs); drawFavs(); settings(); }) }, 'Name'),
+      el('button', { class: 'btn small', 'aria-label': 'Favorit löschen', onclick: () => { removeFav(f); settings(); } }, '✕'))));
+
+    const found = el('div', { class: 'list' });
+    const [ls, search] = field('Favorit per Name oder ICAO-Kennung suchen', { class: 'text', type: 'search', autocomplete: 'off' });
+    search.addEventListener('input', () => {
+      found.replaceChildren(...Logic.searchFields(fields, search.value, 5).map(f => el('div', { class: 'item' },
+        el('span', {}, f[1], el('small', {}, fieldDetail(f))),
+        el('button', { class: 'btn small', onclick: () => { addFav(fieldPoint(f)); settings(); } }, '★ Merken'))));
+    });
+
+    const [lr, reserve] = field('Sprit-Reserve in Minuten', { class: 'text', type: 'number', min: '0', step: '5', inputmode: 'numeric', value: String(reserveMin) });
+    reserve.addEventListener('change', () => { reserveMin = Math.max(0, +reserve.value || 0); store.set('reserve', reserveMin); render(); });
+
+    const locStatus = el('p', { class: 'sub' });
+    openDialog('Einstellungen',
+      el('h3', {}, 'Motorschirme'),
+      el('div', { class: 'list' }, wings.map(w => el('div', { class: 'item' },
+        el('span', {}, w.name, el('small', {}, `${w.closed} / ${w.open} km/h · ${num(w.burn)} L/h · Tank ${num(w.tank)} L`)),
+        el('button', { class: 'btn small', onclick: () => wingForm(w) }, 'Ändern')))),
+      el('div', { class: 'buttons' }, el('button', { class: 'btn small', onclick: () => wingForm() }, '+ Motorschirm')),
+      lr,
+      el('h3', {}, 'Flugplätze auf der Karte'),
+      Object.entries(TYPES).map(([k, label]) => el('label', { class: 'check' },
+        el('input', { type: 'checkbox', checked: types.includes(k), onchange: e => { types = e.target.checked ? [...types, k] : types.filter(t => t !== k); store.set('types', types); drawFields(); } }), label)),
+      el('h3', {}, 'Favoriten'),
+      favList,
+      ls, found,
+      el('div', { class: 'buttons' },
+        el('button', { class: 'btn', onclick: () => { closeDialog(); tapHandler = p => nameDialog('', n => addFav(p, n)); render(); } }, 'Auf der Karte markieren'),
+        el('button', {
+          class: 'btn', onclick: () => {
+            if (!navigator.geolocation) { locStatus.textContent = 'Dieses Gerät liefert keinen Standort.'; return; }
+            locStatus.textContent = 'Standort wird gesucht …';
+            navigator.geolocation.getCurrentPosition(
+              pos => nameDialog('', n => { const p = { lat: pos.coords.latitude, lon: pos.coords.longitude }; addFav(p, n); map.setView([p.lat, p.lon], 13); }),
+              () => { locStatus.textContent = 'Standort nicht verfügbar. Erlaube der App den Zugriff auf den Standort.'; },
+              { enableHighAccuracy: true, timeout: 20000 });
+          }
+        }, 'Aktuellen Standort merken')),
+      locStatus,
+      el('h3', {}, 'Daten'),
+      el('p', { class: 'sub' },
+        'Wind und Gelände: ', el('a', { href: 'https://open-meteo.com/', target: '_blank', rel: 'noopener' }, 'Open-Meteo'), ' (CC BY 4.0), Modelle DWD ICON und NOAA GFS. ',
+        'Flugplätze: ', el('a', { href: 'https://ourairports.com/data/', target: '_blank', rel: 'noopener' }, 'OurAirports'), ' (gemeinfrei). Karten: OpenStreetMap, OpenTopoMap, Esri. ',
+        'Deine Schirme, Favoriten und Routen bleiben auf diesem Gerät. Wind- und Kartendienste erhalten die Koordinaten, die sie zum Antworten brauchen.'));
+  }
+
+  // ---------- Export ----------
+  const FORMATS = [
+    { ext: 'xctsk', label: 'XCTrack', type: 'application/xctsk', make: Logic.toXctsk },
+    { ext: 'gpx', label: 'GPX (die meisten Navis und Apps)', type: 'application/gpx+xml', make: Logic.toGpx },
+    { ext: 'kml', label: 'KML (Google Earth)', type: 'application/vnd.google-earth.kml+xml', make: Logic.toKml },
+    { ext: 'cup', label: 'CUP (SeeYou, Naviter)', type: 'text/plain', make: Logic.toCup }
+  ];
+
+  function defaultName() {
+    const d = new Date(departure());
+    const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return `PPG ${route.start && route.start.name ? route.start.name + ' ' : ''}${stamp}`;
+  }
+
+  function download(file) {
+    const url = URL.createObjectURL(file);
+    const a = el('a', { href: url, download: file.name });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+
+  function exportDialog() {
+    const [ln, name] = field('Name der Route', { class: 'text', value: defaultName(), maxlength: '60' });
+    const status = el('p', { class: 'sub', role: 'status' });
+    const file = f => {
+      const title = name.value.trim() || defaultName();
+      const safe = title.replace(/[^\p{L}\p{N} _.-]+/gu, '-').trim() || 'route';
+      return new File([f.make(Logic.named(pts(), route.closed), title)], `${safe}.${f.ext}`, { type: f.type });
+    };
+    const canShare = f => { try { return !!navigator.canShare && navigator.canShare({ files: [file(f)] }); } catch { return false; } };
+    let noShare = false;
+    const rows = FORMATS.map(f => {
+      const share = canShare(f);
+      if (!share) noShare = true;
+      return el('div', { class: 'item' },
+        el('span', {}, f.label, el('small', {}, '.' + f.ext)),
+        share && el('button', {
+          class: 'btn small', onclick: () => navigator.share({ files: [file(f)] }).catch(e => {
+            if (e.name !== 'AbortError') { download(file(f)); status.textContent = 'Teilen ging nicht, die Datei wurde heruntergeladen.'; }
+          })
+        }, 'Teilen'),
+        el('button', { class: 'btn small', onclick: () => { download(file(f)); status.textContent = 'Heruntergeladen. Öffne die Datei in den Downloads mit deiner Navi-App.'; } }, 'Laden'));
+    });
+    openDialog('Export', ln, el('div', { class: 'list' }, rows), status,
+      noShare && el('p', { class: 'sub' }, 'Direktes Teilen dieser Formate erlaubt der Browser nicht. Das kommt mit der Android-App.'));
+  }
+
+  // ---------- Gespeicherte Routen ----------
+  function routesDialog() {
+    const [ln, name] = field('Aktuelle Route speichern als', { class: 'text', value: defaultName(), maxlength: '60' });
+    const status = el('p', { class: 'sub', role: 'status' });
+    openDialog('Meine Routen',
+      route.start && el('form', {
+        onsubmit: e => {
+          e.preventDefault();
+          const n = name.value.trim() || defaultName();
+          routes = [{ id: uid(), name: n, route: JSON.parse(snapshot()), height }, ...routes.filter(r => r.name !== n)];
+          if (store.set('routes', routes)) routesDialog();
+          else status.textContent = 'Speichern ging nicht: Der Speicher ist voll oder gesperrt.';
+        }
+      }, ln, el('div', { class: 'buttons' }, el('button', { class: 'btn primary', type: 'submit' }, 'Speichern')), status),
+      routes.length ? el('div', { class: 'list' }, routes.map(r => el('div', { class: 'item' },
+        el('span', {}, r.name, el('small', {}, km(Logic.totalDistance(Logic.routePoints(r.route.start, r.route.points, r.route.closed))) + ` · ${r.height} m`)),
+        el('button', {
+          class: 'btn small', onclick: () => {
+            closeDialog();
+            height = r.height;
+            store.set('height', height);
+            edit(() => { route = JSON.parse(JSON.stringify(r.route)); });
+            fitRoute();
+          }
+        }, 'Öffnen'),
+        el('button', { class: 'btn small', 'aria-label': 'Route löschen', onclick: () => { routes = routes.filter(x => x !== r); store.set('routes', routes); routesDialog(); } }, '✕'))))
+        : el('p', { class: 'sub' }, 'Noch keine gespeicherten Routen.'));
+  }
+
+  function fitRoute() {
+    const all = pts();
+    if (!all.length) return;
+    const wide = innerWidth >= 820;
+    map.fitBounds(all.map(p => [p.lat, p.lon]), { paddingTopLeft: [wide ? 400 : 30, 130], paddingBottomRight: [30, wide ? 30 : 170], maxZoom: 13 });
+  }
+
+  // ---------- Bedienung ----------
+  $('#layers').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setLayer(b.dataset.layer); });
+  $('#btn-settings').addEventListener('click', settings);
+  $('#dlg-x').addEventListener('click', closeDialog);
+  $('#q').addEventListener('input', showResults);
+  $('#q').addEventListener('focus', showResults);
+  $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { const first = $('#results button'); if (first) first.click(); } });
+  $('#summary').addEventListener('click', () => {
+    const open = $('#sheet').classList.toggle('open');
+    $('#summary').setAttribute('aria-expanded', open);
+  });
+  $('#btn-close').addEventListener('click', () => { map.closePopup(); edit(() => { route.closed = !route.closed; }); });
+  $('#btn-undo').addEventListener('click', undo);
+  $('#btn-export').addEventListener('click', exportDialog);
+  $('#btn-routes').addEventListener('click', routesDialog);
+  $('#btn-clear').addEventListener('click', () => { map.closePopup(); clearRoute(); });
+  $('#wing').addEventListener('change', e => { wingId = e.target.value; store.set('wingId', wingId); render(); });
+  $('#height').addEventListener('input', e => setHeight(+e.target.value));
+  $('#day').addEventListener('change', render);
+  $('#time').addEventListener('change', render);
+  document.addEventListener('keydown', e => {
+    if (dlg.open || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) {
+      if (e.key === 'Escape') $('#results').hidden = true;
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && selected != null) { e.preventDefault(); const i = selected; map.closePopup(); removePoint(i); }
+    else if (e.key === 'Escape') { map.closePopup(); $('#results').hidden = true; if (tapHandler) { tapHandler = null; render(); } }
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && route.start) loadEnvironment(); });
+  // Leaflet soll Antippen auf den Bedienelementen nicht als Kartenklick werten
+  for (const id of ['#top', '#sheet']) { L.DomEvent.disableClickPropagation($(id)); L.DomEvent.disableScrollPropagation($(id)); }
+
+  // ---------- Start ----------
+  setLayer(store.get('layer', 'map'));
+  fillWings();
+  fillDeparture();
+  drawFavs();
+  drawRoute();
+  update();
+  if (route.start) fitRoute();
+  Data.airfields().then(list => { fields = list; drawFields(); if (document.activeElement === $('#q')) showResults(); },
+    () => { $('#hint').textContent = 'Die Flugplatzliste konnte nicht geladen werden.'; });
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => { });
+})();
