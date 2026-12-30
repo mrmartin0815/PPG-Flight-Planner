@@ -312,8 +312,10 @@
     const fastest = flyable.length ? flyable.reduce((a, b) => b.hours < a.hours - 1 / 120 ? b : a) : null; // unter 30 s Gewinn bleibt man tiefer
     // Als ruhigste Höhe nur ab 150 m über Start, und nur wenn die Strecke dort fliegbar ist
     const calmPool = usable.filter(r => r.agl >= 150 && (pts.length < 2 || r.hours != null));
-    const calmest = calmPool.length ? calmPool.reduce((a, b) => b.calm < a.calm || (b.calm === a.calm && b.rough < a.rough - 0.5) ? b : a) : null;
-    return { rows, fastest, calmest };
+    const best = calmPool.length ? calmPool.reduce((a, b) => b.calm < a.calm || (b.calm === a.calm && b.rough < a.rough - 0.5) ? b : a) : null;
+    // Die „beste“ Höhe ist noch kein Vorschlag: nicht, wenn es dort so stark weht wie Trimmer langsam oder sie unruhig ist
+    const noCalm = !best ? null : best.wind.speed >= airspeed ? 'wind' : best.calm === 2 ? 'rough' : null;
+    return { rows, fastest, calmest: noCalm ? null : best, noCalm };
   }
 
   // Reichweite um den Start: hours = Flugzeit ohne Reserve. back = hin und zurück, sonst nur hin.
