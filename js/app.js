@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.17'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.18'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -772,6 +772,13 @@
     return `PPG ${route.start && route.start.name ? route.start.name + ' ' : ''}${stamp}`;
   }
 
+  // Vorschlag für den Dateinamen: Zeitpunkt des Exports, JJJJMMTT_HHMMSS
+  function fileStamp() {
+    const d = new Date();
+    return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+  }
+  const exportName = () => `PPG ${route.start && route.start.name ? route.start.name + ' ' : ''}${fileStamp()}`;
+
   function download(file) {
     const url = URL.createObjectURL(file);
     const a = el('a', { href: url, download: file.name });
@@ -782,10 +789,13 @@
   }
 
   function exportDialog() {
-    const [ln, name] = field('Name der Route', { class: 'text', value: defaultName(), maxlength: '60' });
+    let proposed = exportName();
+    const [ln, name] = field('Name der Route', { class: 'text', value: proposed, maxlength: '60' });
     const status = el('p', { class: 'sub', role: 'status' });
     const file = f => {
-      const title = name.value.trim() || defaultName();
+      // unveränderter Vorschlag bekommt die Uhrzeit dieses Downloads
+      if (!name.value.trim() || name.value === proposed) name.value = proposed = exportName();
+      const title = name.value.trim();
       const safe = title.replace(/[^\p{L}\p{N} _.-]+/gu, '-').trim() || 'route';
       return new File([f.make(Logic.named(pts(), route.closed), title)], `${safe}.${f.ext}`, { type: f.type });
     };
