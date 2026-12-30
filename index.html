@@ -81,6 +81,10 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg>
       <span>Speichern / Laden</span>
     </button>
+    <button id="btn-share" class="tool">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.600 10.500 15.400 6.500M8.600 13.500l6.800 4"/></svg>
+      <span>Teilen</span>
+    </button>
     <button id="btn-export" class="tool">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 13v7h14v-7"/></svg>
       <span>Export</span>
@@ -284,6 +288,7 @@
       <li>Routen, Motorschirme, Favoriten und Einstellungen liegen <b>nur in diesem Browser</b>. Löschst du die Browserdaten, sind sie weg. Wichtige Routen deshalb exportieren.</li>
       <li>Export für XCTrack (.xctsk, Wendepunkte mit 100 m Radius), als GPX, KML (Google Earth) und CUP (SeeYou, Naviter).</li>
       <li>Datei herunterladen, mit der Navi-App öffnen und die Route dort prüfen.</li>
+      <li><b>Teilen</b> schickt eine kurze Zusammenfassung mit Bild und Link. Der Link öffnet die Route in dieser App, dort lässt sie sich auch exportieren.</li>
       <li>Ohne Netz startet die App, Wind und Karten brauchen aber Internet.</li>
     </ul>
   </details>
@@ -307,7 +312,7 @@
     <li><b>Koordinaten</b> gehen an die Dienste, die sie zum Antworten brauchen: an Open-Meteo für Wind und Thermik, an die Kartendienste und an den Geländedienst für den Ausschnitt oder die Route. Das gilt auch für deinen Standort, wenn du dort planst.</li>
     <li><b>Deine IP-Adresse</b> sehen diese Dienste und GitHub, wo die App liegt.</li>
     <li><b>Die Suche</b> nach Flugplätzen läuft auf deinem Gerät.</li>
-    <li><b>Export:</b> Eine Route verlässt dein Gerät nur, wenn du die Datei selbst weitergibst.</li>
+    <li><b>Teilen und Export:</b> Eine Route verlässt dein Gerät nur, wenn du sie selbst teilst oder die Datei weitergibst. Der Link enthält Route, Namen der Punkte, Flughöhe und Abflugzeit hinter dem Zeichen „#“. Dieser Teil geht nicht an den Server. Das Kartenbild lädt Kacheln von OpenStreetMap.</li>
   </ul>
 </template>
 
@@ -338,6 +343,7 @@
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="js/logic.js"></script>
 <script src="js/data.js"></script>
+<script src="js/picture.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
