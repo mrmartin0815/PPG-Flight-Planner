@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.15'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.16'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -59,7 +59,16 @@
   // ---------- Karte ----------
   const view = store.get('view', { lat: 48.6, lon: 9.4, zoom: 9 });
   const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([view.lat, view.lon], view.zoom);
-  map.attributionControl.setPosition('topright');
+  // Quellenangabe der Karten: am PC unten rechts, am Handy als kleine Zeile über der unteren Leiste
+  map.attributionControl.setPrefix(false);
+  const narrow = matchMedia('(max-width: 819px)');
+  function placeAttribution() {
+    const line = map.attributionControl.getContainer();
+    if (narrow.matches) $('#sheet').append(line);
+    else map.attributionControl.setPosition('bottomright');
+  }
+  placeAttribution();
+  narrow.addEventListener('change', placeAttribution);
   if (matchMedia('(pointer: fine)').matches) L.control.zoom({ position: 'topright' }).addTo(map);
   L.control.scale({ imperial: false, position: 'topright' }).addTo(map);
 

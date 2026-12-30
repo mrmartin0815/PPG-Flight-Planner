@@ -128,8 +128,10 @@ details.info li{margin-bottom:7px}
 .pop .btn{background:var(--bg);min-height:42px;min-width:170px}
 
 @media (max-width:819px){
-  /* Quellenangabe und Maßstab unter das Suchfeld, damit sie sichtbar bleiben */
-  .leaflet-top.leaflet-right{top:calc(60px + env(safe-area-inset-top));max-width:calc(100% - 232px);text-align:right}
+  /* Maßstab unter das Suchfeld, damit er sichtbar bleibt */
+  .leaflet-top.leaflet-right{top:calc(60px + env(safe-area-inset-top))}
+  #sheet>.leaflet-control-attribution{position:absolute;left:6px;bottom:calc(100% + 4px);max-width:calc(100% - 136px);padding:1px 6px;border-radius:7px;background:rgba(255,255,255,.7);color:var(--sub);font-size:10px;line-height:1.35}
+  #sheet>.leaflet-control-attribution a{color:inherit;text-decoration:none}
 }
 
 @media (max-width:819px){
