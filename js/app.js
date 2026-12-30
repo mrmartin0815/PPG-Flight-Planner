@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.64'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.65'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -1371,24 +1371,50 @@
       if (!navigator.clipboard) return manual();
       navigator.clipboard.writeText(text.value).then(() => say('info', 'Text kopiert.'), manual);
     } }, lineIcon(COPY), 'Text kopieren');
+    // Ein Mail-Link kann nichts anhängen. Am Handy geht die Mail mit Bild über „Teilen“, am PC über die Zwischenablage.
+    const touch = matchMedia('(pointer: coarse)').matches;
+    let pictureFailed = false;
+    const openMail = () => { location.href = `mailto:?subject=${encodeURIComponent('Geplante Route')}&body=${encodeURIComponent(text.value.replace(/\n/g, '\r\n'))}`; };
+    // Erst der Hinweis, dann die Mail: sonst verdeckt das Mailprogramm ihn
+    const mailAfter = (cls, message) => {
+      status.replaceChildren(el('div', { class: 'note ' + cls }, message,
+        el('div', { class: 'buttons' }, el('button', { type: 'button', class: 'btn small', onclick: openMail }, 'E-Mail öffnen'))));
+      status.scrollIntoView({ block: 'nearest' });
+    };
     const mail = el('button', { type: 'button', class: 'btn', onclick: () => {
-      location.href = `mailto:?subject=${encodeURIComponent('Geplante Route')}&body=${encodeURIComponent(text.value.replace(/\n/g, '\r\n'))}`;
+      if (!attach.checked || pictureFailed) return openMail();
+      if (!picture) return say('warn', 'Das Bild wird noch erstellt. Tippe gleich noch einmal auf „E-Mail“.');
+      const byHand = () => { download(picture); mailAfter('warn', 'Das Bild wurde als route.png gespeichert. Hänge es in der Mail von Hand an.'); };
+      if (!navigator.clipboard?.write || !window.ClipboardItem) return byHand();
+      navigator.clipboard.write([new ClipboardItem({ 'image/png': picture })])
+        .then(() => mailAfter('info', `Bild kopiert. Füge es in der Mail ${touch ? 'über „Einfügen“' : 'mit Strg+V (Mac: ⌘V)'} ein.`), byHand);
     } }, lineIcon(MAIL), 'E-Mail');
+    // Wo „Teilen“ das Bild an die Mail-App geben kann, braucht es am Handy keinen eigenen Knopf
+    const viaShare = () => !!(share && touch && attach.checked && picture && navigator.canShare?.({ files: [picture] }));
+    const mailHint = el('p', { class: 'sub', hidden: true }, 'E-Mail mit Bild: „Teilen …“ antippen und die Mail-App wählen.');
+    const choose = () => {
+      mail.hidden = viaShare();
+      mailHint.hidden = !mail.hidden;
+      status.replaceChildren();
+    };
+    attach.addEventListener('change', choose);
     openDialog('Teilen',
       loading ? el('p', { class: 'note warn' }, 'Wetter oder Gelände laden noch. Warte kurz und öffne „Teilen“ neu.') : null,
       text, preview,
-      share ? el('label', { class: 'check' }, attach, 'Bild mitschicken') : null,
-      el('div', { class: 'buttons share-buttons' }, share, copy, mail, save), status,
+      el('label', { class: 'check' }, attach, 'Bild mitschicken'),
+      el('div', { class: 'buttons share-buttons' }, share, copy, mail, save), mailHint, status,
       el('p', { class: 'sub' }, 'Der Link enthält die Route, die Namen ihrer Punkte, Flughöhe und Abflugzeit. Wer ihn hat, sieht das.'));
     const all = pts();
     routePicture(all, km(Logic.totalDistance(all)) + (route.start.name ? ' ab ' + route.start.name : '')).then(({ blob, map: withMap }) => {
-      if (!blob || !preview.isConnected) return;
+      if (!preview.isConnected) return;
+      if (!blob) throw new Error('kein Bild');
       picture = new File([blob], 'route.png', { type: 'image/png' });
       const url = URL.createObjectURL(blob);
       preview.replaceChildren(el('img', { src: url, alt: 'Bild der Route', onload: () => URL.revokeObjectURL(url) }),
         ...(withMap ? [] : [el('p', { class: 'sub' }, 'Die Karte ließ sich nicht laden, das Bild zeigt nur die Route.')]));
       save.disabled = false;
-    }).catch(() => preview.replaceChildren(el('p', { class: 'sub' }, 'Das Bild ließ sich nicht erstellen.')));
+      choose();
+    }).catch(() => { pictureFailed = true; preview.replaceChildren(el('p', { class: 'sub' }, 'Das Bild ließ sich nicht erstellen.')); });
   }
 
   // Ein geöffneter Link: die eigene Route wird nie ungefragt ersetzt
