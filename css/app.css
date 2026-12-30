@@ -369,3 +369,4 @@ textarea.text.share-text{display:block;width:100%;height:auto;padding:10px 12px;
 .share-picture{margin:10px 0 0}
 .share-picture img{display:block;width:100%;max-width:260px;margin:0 auto;border-radius:var(--r-ctl)}
 .share-buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.share-buttons svg{width:20px;height:20px;flex:none}

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.60'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.61'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -1339,25 +1339,26 @@
     const link = shareLink();
     const text = el('textarea', { class: 'text share-text', rows: '9', 'aria-label': 'Nachricht' });
     text.value = shareText(link);
-    const status = el('p', { class: 'sub', role: 'status' });
+    const status = el('div', { role: 'status' });
+    const say = (cls, message) => status.replaceChildren(el('div', { class: 'note ' + cls }, message));
     const loading = !nilWind && (wxState === 'loading' || wxState === 'idle') || groundState === 'loading';
     const preview = el('div', { class: 'share-picture' }, el('p', { class: 'sub' }, 'Bild wird erstellt …'));
     const attach = el('input', { type: 'checkbox', checked: true });
     let picture = null; // muss vor dem Antippen fertig sein, sonst lehnt der Browser das Teilen ab
-    const save = el('button', { type: 'button', class: 'btn', disabled: true, onclick: () => download(picture) }, 'Bild speichern');
+    const save = el('button', { type: 'button', class: 'btn', disabled: true, onclick: () => download(picture) }, lineIcon(DOWNLOAD), 'Bild speichern');
     const share = navigator.share && el('button', { type: 'button', class: 'btn primary', onclick: () => {
       const data = { text: text.value };
       if (attach.checked && picture && navigator.canShare?.({ files: [picture] })) data.files = [picture];
-      navigator.share(data).catch(e => { if (e.name !== 'AbortError') status.textContent = 'Teilen ging nicht. Kopiere den Text und speichere das Bild.'; });
-    } }, 'Teilen …');
+      navigator.share(data).catch(e => { if (e.name !== 'AbortError') say('warn', 'Teilen ging nicht. Kopiere den Text und speichere das Bild.'); });
+    } }, lineIcon(SHARE), 'Teilen …');
     const copy = el('button', { type: 'button', class: 'btn', onclick: () => {
-      const manual = () => { text.select(); status.textContent = 'Der Text ist markiert: Kopiere ihn mit Strg+C oder über das Menü.'; };
+      const manual = () => { text.select(); say('warn', 'Der Text ist markiert: Kopiere ihn mit Strg+C oder über das Menü.'); };
       if (!navigator.clipboard) return manual();
-      navigator.clipboard.writeText(text.value).then(() => { status.textContent = 'Text kopiert.'; }, manual);
-    } }, 'Text kopieren');
+      navigator.clipboard.writeText(text.value).then(() => say('info', 'Text kopiert.'), manual);
+    } }, lineIcon(COPY), 'Text kopieren');
     const mail = el('button', { type: 'button', class: 'btn', onclick: () => {
       location.href = `mailto:?subject=${encodeURIComponent('Geplante Route')}&body=${encodeURIComponent(text.value.replace(/\n/g, '\r\n'))}`;
-    } }, 'E-Mail');
+    } }, lineIcon(MAIL), 'E-Mail');
     openDialog('Teilen',
       loading ? el('p', { class: 'note warn' }, 'Wetter oder Gelände laden noch. Warte kurz und öffne „Teilen“ neu.') : null,
       text, preview,
@@ -1402,6 +1403,9 @@
 
   const PLACE = 'M12 21s7-6.1 7-11.5a7 7 0 0 0-14 0C5 14.9 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z';
   const DOWNLOAD = 'M12 4v11M8 11l4 4 4-4M5 19h14';
+  const SHARE = 'M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.600 10.500l6.800-4M8.600 13.500l6.800 4';
+  const COPY = 'M9 9h11v11H9zM5 15H4V4h11v1';
+  const MAIL = 'M3 6h18v12H3zM3 7l9 7 9-7';
   const TRASH = 'M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v5M14 11v5';
   // Eigene Symbole vor den Überschriften: in der Leiste nach Kachel, in den Einstellungen nach Titel
   const WING = 'M2 10.500C4 3 20 3 22 10.500 17.500 7.800 6.500 7.800 2 10.500zM2.500 10.500l8 8M21.500 10.500l-8 8M12 21.200a1.700 1.700 0 1 0 0-3.400 1.700 1.700 0 0 0 0 3.400z';
