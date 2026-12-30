@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.40'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.41'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -1075,7 +1075,8 @@
             type: 'button', 'aria-pressed': String((id === 'aviation') === aviation),
             onclick: () => { aviation = id === 'aviation'; store.set('units', id); map.closePopup(); fillWings(); render(); settings(); }
           }, label)))),
-      section('Motorschirme',
+      section('Motorschirme (Schirm + Motor)',
+        el('p', { class: 'sub', style: 'margin:0 0 8px' }, 'Lege für jede Kombination einen eigenen Eintrag an, denn Tempo und Verbrauch hängen von beidem ab.'),
         el('div', { class: 'list' }, wings.map(w => el('div', { class: 'item' },
           el('span', {}, w.name, el('small', {}, `${speedNum(w.closed)} / ${fmtSpeed(w.open)} · ${num(w.burn)}${w.burnOpen ? ' / ' + num(w.burnOpen) : ''} L/h · Tank ${num(w.tank)} L`)),
           el('button', { class: 'btn small', onclick: () => wingForm(w) }, 'Ändern')))),
