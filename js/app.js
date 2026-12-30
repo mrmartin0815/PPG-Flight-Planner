@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.47'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.48'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -122,6 +122,9 @@
     document.querySelectorAll('#layers button').forEach(b => b.setAttribute('aria-pressed', b.dataset.layer === id));
   }
 
+  const rangeLayer = L.layerGroup().addTo(map);
+  let rangeOn = false, rangeBack = true; // Reichweite: beim Start der App aus, hin und zurück voreingestellt
+  let rangeArea = []; // Punkte der gezeichneten Linien, zum Einpassen der Karte
   const fieldLayer = L.layerGroup().addTo(map), favLayer = L.layerGroup().addTo(map), routeLayer = L.layerGroup().addTo(map);
   const canvas = L.canvas({ tolerance: 10 });
 
@@ -534,7 +537,7 @@
 
     $('#hint').textContent = tapHandler ? 'Tippe auf die Karte, um den Favoriten zu markieren'
       : !route.start ? 'Startplatz antippen oder oben suchen'
-        : !route.points.length ? 'Jetzt Wegpunkte antippen' : '';
+        : !route.points.length && !rangeOn ? 'Jetzt Wegpunkte antippen' : '';
 
     $('#k-dist').textContent = has ? km(Logic.totalDistance(all)) : '–';
     $('#k-closed').textContent = fc ? dur(fc.hours) : '–';
@@ -580,6 +583,52 @@
     renderProfile(all, base);
     renderWarnings(all, fc, fo, fuelC, fuelO, wind, profile, base);
     renderOptimum(all, w, profile, base);
+    renderRange(w, wind, profile, base);
+  }
+
+  // Wie weit man vom Startplatz mit dem Tank ohne die Reserve kommt
+  function renderRange(w, wind, profile, base) {
+    const start = route.start, box = $('#range-box');
+    if (!start) rangeOn = false;
+    $('#btn-range').disabled = !start;
+    $('#btn-range').setAttribute('aria-pressed', rangeOn);
+    box.hidden = !rangeOn;
+    rangeLayer.clearLayers();
+    rangeArea = [];
+    if (!rangeOn) return;
+    document.querySelectorAll('#range-mode button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.mode === 'back') === rangeBack));
+    const rows = [], text = $('#range-text'), note = $('#range-note');
+    const missing = !w ? 'Lege in den Einstellungen einen Motorschirm an.'
+      : !(w.tank > 0) ? 'Trage beim Motorschirm das Tankvolumen ein.'
+        : !nilWind && !wind ? (wxState === 'loading' || wxState === 'idle' || groundState === 'loading' ? 'Winddaten werden geladen …' : 'Keine Winddaten für diese Zeit. Mit „Nullwind“ siehst du die Reichweite ohne Wind.')
+          : '';
+    if (!missing) {
+      const line = (latlngs, dash) => {
+        // weiße Unterlage, damit die Linie auch auf dem Satellitenbild zu sehen ist
+        L.polygon(latlngs, { interactive: false, color: '#fff', weight: 6, opacity: .8, fill: false }).addTo(rangeLayer);
+        L.polygon(latlngs, { interactive: false, color: '#0b5a8a', weight: 3, dashArray: dash, fillOpacity: dash ? 0 : .07 }).addTo(rangeLayer);
+      };
+      for (const [label, speed, burn, dash] of [['Trimmer langsam', w.closed, w.burn, null], ['Trimmer schnell', w.open, w.burnOpen || w.burn, '8 8']]) {
+        const hours = w.tank / burn - reserveMin / 60;
+        const r = Logic.range(speed, nilWind ? null : wind, hours, rangeBack);
+        let value;
+        if (!r) value = 'Tank reicht nur für die Reserve';
+        else if (!r.max) value = 'Wind zu stark für den Rückweg';
+        else {
+          const east = 111.32 * Math.cos(start.lat * Math.PI / 180);
+          const latlngs = r.points.map(([x, y]) => [start.lat + y / 111.32, start.lon + x / east]);
+          line(latlngs, dash);
+          rangeArea.push(...latlngs);
+          const a = Math.round(r.min), b = Math.round(r.max);
+          value = !r.around ? `bis ${b} km, nur mit dem Wind` : a === b ? `${b} km` : `${a}–${b} km`;
+        }
+        rows.push(el('div', {}, el('i', { class: dash ? 'dash' : '' }), el('span', {}, label), el('b', {}, value)));
+      }
+    }
+    text.replaceChildren(...(missing ? [el('div', {}, missing)] : rows));
+    note.textContent = missing ? '' : (nilWind ? 'Ohne Wind gerechnet (Nullwind). ' : (Logic.windUnsure(profile, base + height) ? 'Wind in dieser Höhe unsicher. ' : '')
+      + `Schätzung mit einem Wind für das ganze Gebiet: ${fmtHeight(base + height)} AMSL zur Abflugzeit. `)
+      + 'Reserve abgezogen, geplante Route nicht. Ohne Gelände und Lufträume.';
   }
 
   function renderWind(all, wind, profile) {
@@ -1221,15 +1270,19 @@
         : el('p', { class: 'sub' }, 'Noch keine gespeicherten Routen.'));
   }
 
-  function fitRoute() {
-    const all = pts();
+  function fitRoute(points) {
+    const all = points || pts().map(p => [p.lat, p.lon]);
     if (!all.length) return;
     const wide = innerWidth >= 820;
     // Platz für die Bedienelemente, die über der Karte liegen
-    const top = $('#top').getBoundingClientRect().bottom + 16;
-    const bottom = wide ? 40 : $('#summary').offsetHeight + $('#actions').offsetHeight + 80;
+    let top = $('#top').getBoundingClientRect().bottom + 16;
+    let bottom = wide ? 40 : $('#summary').offsetHeight + $('#actions').offsetHeight + 80;
     map.closePopup();
-    map.fitBounds(all.map(p => [p.lat, p.lon]), { paddingTopLeft: [wide ? $('#sheet').offsetWidth + 30 : 30, top], paddingBottomRight: [30, bottom], maxZoom: 14 });
+    // In sehr niedrigen Fenstern bleibt sonst kein Platz für die Karte selbst
+    const k = Math.min(1, (map.getSize().y - 80) / (top + bottom));
+    top *= k;
+    bottom *= k;
+    map.fitBounds(all, { paddingTopLeft: [wide ? $('#sheet').offsetWidth + 30 : 30, top], paddingBottomRight: [30, bottom], maxZoom: 14 });
   }
 
   // ---------- Bedienung ----------
@@ -1238,6 +1291,16 @@
   $('#btn-info').addEventListener('click', infoDialog);
   $('#btn-locate').addEventListener('click', locate);
   $('#btn-fit').addEventListener('click', () => { setSheet(false); fitRoute(); });
+  // Beim Einschalten und beim Wechsel der Art die ganze Fläche zeigen, sonst bleibt der Ausschnitt
+  const fitRange = () => { if (rangeArea.length) fitRoute(rangeArea); };
+  $('#btn-range').addEventListener('click', () => { rangeOn = !rangeOn; map.closePopup(); render(); if (rangeOn) { setSheet(false); fitRange(); } });
+  $('#range-mode').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    rangeBack = b.dataset.mode === 'back';
+    render();
+    fitRange();
+  });
   $('#dlg-x').addEventListener('click', closeDialog);
   $('#q').addEventListener('input', showResults);
   $('#q').addEventListener('focus', showResults);

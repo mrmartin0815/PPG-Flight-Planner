@@ -316,6 +316,28 @@
     return { rows, fastest, calmest };
   }
 
+  // Reichweite um den Start: hours = Flugzeit ohne Reserve. back = hin und zurück, sonst nur hin.
+  // points: [Osten, Norden] in km vom Start je Richtung; min/max: kleinster und größter Abstand vom Start;
+  // around: in jede Richtung erreichbar (bei „nur hin“ liegt der Start sonst außerhalb der Linie)
+  function range(airspeed, wind, hours, back) {
+    if (!(hours > 0) || !(airspeed > 0)) return null;
+    const w = wind && wind.speed ? toVec(wind.speed, wind.dir) : { u: 0, v: 0 };
+    const points = [];
+    for (let b = 0; b < 360; b += 5) {
+      const sin = Math.sin(b * RAD), cos = Math.cos(b * RAD);
+      if (back) {
+        const out = groundSpeed(airspeed, b, wind), home = groundSpeed(airspeed, (b + 180) % 360, wind);
+        const d = out && home ? hours / (1 / out + 1 / home) : 0;
+        points.push([d * sin, d * cos]);
+      } else points.push([hours * (airspeed * sin + w.u), hours * (airspeed * cos + w.v)]);
+    }
+    const far = points.map(p => Math.hypot(p[0], p[1])), speed = wind ? wind.speed : 0;
+    // bei „nur hin“ aus der Formel, damit der Wert nicht von den Stützpunkten abhängt
+    const min = back ? Math.min(...far) : hours * Math.max(0, airspeed - speed);
+    const max = back ? Math.max(...far) : hours * (airspeed + speed);
+    return { points, min, max, around: back ? min > 0 : speed < airspeed };
+  }
+
   // ---------- Sonne ----------
   // Auf- und Untergang sowie bürgerliche Dämmerung (ms, UTC) für den Tag um die Mittagszeit t
   function sunTimes(t, lat, lon) {
@@ -443,7 +465,7 @@
   const api = {
     distance, bearing, routePoints, legs, totalDistance, samplePath, center,
     toVec, fromVec, profileAt, surfaceAt, windAt, windUnsure, PRESSURE, NEAR, tilePixel, terrarium, surfaceHeight, peaks, loadError, sunTimes, calmLevel, LIMITS, windLevel, thermLevel, maxWind, shear,
-    groundSpeed, tailwind, flight, fuel, thermalStrength, thermalAt, roughness, calmClass, compareHeights,
+    groundSpeed, range, tailwind, flight, fuel, thermalStrength, thermalAt, roughness, calmClass, compareHeights,
     fold, parseCoords, searchFields, named, toXctsk, toGpx, toKml, toCup, cupAngle
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

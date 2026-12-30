@@ -29,6 +29,14 @@
   </div>
   <button id="version" title="Geladene Version. Antippen lädt die App neu."></button>
   </div>
+  <div id="range-box" hidden>
+    <div class="seg mode" id="range-mode" role="group" aria-label="Art der Reichweite">
+      <button data-mode="back" aria-pressed="true">Hin und zurück</button>
+      <button data-mode="one" aria-pressed="false">Nur hin</button>
+    </div>
+    <div id="range-text" role="status"></div>
+    <p id="range-note" class="sub"></p>
+  </div>
 </div>
 
 <div id="hint" role="status" aria-live="polite"></div>
@@ -36,6 +44,9 @@
 <section id="sheet">
   <div id="map-notes"></div>
   <div id="map-tools">
+    <button id="btn-range" class="round" title="Reichweite um den Startplatz" aria-label="Reichweite um den Startplatz anzeigen" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="12" rx="10" ry="8" stroke-dasharray="3.5 3.5"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></svg>
+    </button>
     <button id="btn-fit" class="round" title="Ganze Route zeigen" aria-label="Karte auf die Route zentrieren">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><path d="M8 15l4-7 4 7z"/></svg>
     </button>
@@ -171,7 +182,7 @@
       <li><b>Ändern:</b> Punkte ziehen, zum Löschen antippen. Am PC gehen auch Strg+Z und Entf.</li>
       <li><b>Zum Start</b> ergänzt den Rückweg zum Startplatz oder entfernt ihn wieder.</li>
       <li><b>Abflug, Flughöhe und Einstellungen</b> findest du am Handy, wenn du die untere Leiste hochziehst.</li>
-      <li><b>Runde Knöpfe:</b> Der Rahmen zeigt die ganze Route, das Fadenkreuz deinen Standort. Tippe den blauen Punkt an, um dort zu starten.</li>
+      <li><b>Runde Knöpfe:</b> Der Rahmen zeigt die ganze Route, das Fadenkreuz deinen Standort. Tippe den blauen Punkt an, um dort zu starten. Die gestrichelte Ellipse zeigt die Reichweite.</li>
     </ul>
   </details>
   <details class="info">
@@ -184,6 +195,7 @@
       <li><b>„Wind unsicher“:</b> Der Boden in der Mitte des Gebiets liegt höher als deine Flughöhe.</li>
       <li>Fehlen Winddaten, rechnet die App ohne Wind und weist darauf hin.</li>
       <li><b>Nullwind</b> (Umschalter beim Abflug): rechnet ganz ohne Wetter und Datum. Strecke, Zeiten, Benzin und Gelände bleiben, alle Wetterhinweise entfallen. Beim nächsten Start der App ist wieder „Mit Wetter“ gewählt.</li>
+      <li><b>Reichweite:</b> wie weit du vom Startplatz mit dem Tank ohne Reserve kommst, hin und zurück oder nur hin, wenn du geradeaus fliegst. Ein Wind für das ganze Gebiet zur Abflugzeit, ohne Gelände und Lufträume: nur eine Schätzung.</li>
       <li>Planen kannst du bis fünf Tage voraus. Je später der Flug, desto unsicherer die Vorhersage.</li>
     </ul>
   </details>

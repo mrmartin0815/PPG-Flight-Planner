@@ -216,3 +216,21 @@ test('Warngrenzen: Stufen, stärkster Höhenwind und Scherwind', () => {
   assert.equal(L.shear(prof(28)).z <= 150, true);
   assert.equal(Math.round(L.shear(prof(12, 90)).to), 90);
 });
+
+test('Reichweite: ohne Wind, mit Wind, Wind stärker als das Tempo', () => {
+  const T = 11.5 / 4 - 0.5, wind = { speed: 20, dir: 270 }, near = (a, b) => assert.ok(Math.abs(a - b) < 0.1, `${a} statt ${b}`);
+  near(L.range(40, null, T, false).max, 95);
+  near(L.range(40, null, T, true).max, 47.5);
+  const one = L.range(40, wind, T, false);
+  near(one.max, 142.5); near(one.min, 47.5);
+  near(one.points[18][0], 142.5); // Richtung Osten = mit dem Wind
+  near(-one.points[54][0], 47.5);
+  const back = L.range(40, wind, T, true);
+  near(back.min, 35.6); near(back.max, 41.1);
+  near(back.points[18][0], 35.6); near(back.points[0][1], 41.1);
+  const strong = L.range(40, { speed: 45, dir: 270 }, T, true);
+  assert.equal(strong.max, 0); assert.equal(strong.around, false);
+  const away = L.range(40, { speed: 45, dir: 270 }, T, false);
+  assert.equal(away.around, false); near(away.max, T * 85);
+  assert.equal(L.range(40, wind, 0, true), null);
+});

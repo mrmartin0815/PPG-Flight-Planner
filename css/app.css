@@ -43,6 +43,24 @@ a{color:var(--accent)}
 .round svg{width:22px;height:22px}
 #map-tools{position:absolute;right:12px;bottom:calc(100% + 12px);display:flex;gap:8px}
 #map-tools .round:disabled{opacity:1;color:#9aa8b2}
+#map-tools .round[aria-pressed=true]{background:var(--accent);color:#fff}
+#range-box{align-self:flex-start;width:100%;max-width:360px;background:var(--card);border-radius:var(--r-card);box-shadow:var(--float);padding:8px 10px}
+#range-box .seg{margin:0 0 6px;background:var(--bg);box-shadow:none}
+#range-box .seg button{flex:1;min-height:36px}
+#range-text{font-size:14px}
+#range-text>div{display:flex;align-items:center;gap:8px;min-height:24px}
+#range-text i{flex:none;width:22px;border-top:3px solid var(--accent)}
+#range-text i.dash{border-top-style:dashed}
+#range-text span{flex:1;white-space:nowrap}
+#range-text b{text-align:right}
+#range-note{margin:4px 0 0;font-size:12px;line-height:1.35}
+@media (max-height:600px){#range-note{display:none}}
+/* quer am Handy: neben die Kartenwahl, sonst verdeckt die untere Leiste die Anzeige */
+@media (max-width:819px) and (max-height:500px){
+  #range-box{position:absolute;top:56px;left:360px;width:250px;padding:4px 8px}
+  #range-box .seg{margin-bottom:2px}
+  #range-box .seg button{min-height:30px;padding:0 4px;font-size:12px;white-space:nowrap}
+}
 .seg{display:flex;background:var(--card);border-radius:22px;box-shadow:var(--float);padding:3px}
 .seg button{min-height:38px;padding:0 14px;border-radius:19px;font-size:14px;font-weight:600}
 .seg [aria-pressed=true]{background:var(--accent);color:#fff}
