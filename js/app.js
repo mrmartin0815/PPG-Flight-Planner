@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.25'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.26'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -551,7 +551,7 @@
     } else box.append(groundState === 'loading' ? 'Gelände wird geladen …' : 'Ohne Höhe des Startplatzes gibt es keinen Wind für deine Flughöhe. Die Zeiten gelten ohne Wind.');
     const ground = startSurface(profile);
     if (ground && ground.wind) box.append(el('div', { class: 'sub' }, `Boden ${ground.atStart ? 'am Startplatz' : 'im Routengebiet'}: ${Math.round(ground.wind.speed)} km/h aus ${dirName(ground.wind.dir)}` + (ground.gust != null ? `, Böen ${Math.round(ground.gust)} km/h` : '')));
-    if (profile) box.append(el('div', { class: 'sub' }, `${Data.MODELS[model].name} über Open-Meteo zur Abflugzeit. Höhenwind für die Mitte des Routengebiets.`));
+    if (profile) box.append(el('div', { class: 'sub' }, `${Data.MODELS[model].name} über `, el('a', { href: 'https://open-meteo.com/', target: '_blank', rel: 'noopener' }, 'Open-Meteo'), ' zur Abflugzeit. Höhenwind für die Mitte des Routengebiets.'));
   }
 
   // Bodenwind am Startplatz; fehlt er, ersatzweise der aus der Mitte des Routengebiets

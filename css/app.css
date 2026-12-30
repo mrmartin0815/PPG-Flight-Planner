@@ -132,7 +132,10 @@ dialog.page .dlg-head .round{background:var(--card)}
 dialog.page #dlg-body{padding:0 12px calc(20px + env(safe-area-inset-bottom))}
 details.info summary{font-size:17px}
 details.info h3{margin:6px 0 4px}
+details.info[open]{padding-bottom:6px}
 details.info p{margin:0 0 10px}
+.note p{margin:0}
+.note p+p{margin-top:8px}
 details.info ul{margin:0 0 12px;padding-left:20px}
 details.info li{margin-bottom:7px}
 
