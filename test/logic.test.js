@@ -260,3 +260,21 @@ test('„Ruhigste Luft“: kein Vorschlag bei starkem Wind, auch ohne Wegpunkte'
   const light = L.compareHeights({ ...opts, profile: profile(8) });
   assert.ok(light.calmest && light.noCalm === null);
 });
+
+test('Bild zum Teilen: die Route füllt das Bild und bleibt über der Beschriftung', () => {
+  const routes = {
+    normal: [[48.54, 9.43], [48.40, 9.55], [48.45, 9.60]],
+    langBreit: [[48.5, 7.0], [48.55, 13.0]],
+    langHoch: [[47.3, 10.0], [54.6, 10.1]],
+    kurz: [[48.5, 9.4], [48.503, 9.402]],
+    punktgleich: [[48.5, 9.4], [48.5, 9.4]]
+  };
+  for (const [name, list] of Object.entries(routes)) {
+    const r = L.pictureFrame(list.map(([lat, lon]) => ({ lat, lon })));
+    const xs = r.at.map(p => p[0]), ys = r.at.map(p => p[1]);
+    assert.ok(r.height >= 294 && r.height <= 525 && r.f >= 1 && r.f < 2, name);
+    assert.ok(Math.min(...xs) >= 19.9 && Math.max(...xs) <= r.width - 19.9 && Math.min(...ys) >= 19.9 && Math.max(...ys) <= r.height - 67.9, name);
+    // in mindestens einer Richtung ganz ausgefüllt, außer die Route ist winzig
+    if (name !== 'kurz' && name !== 'punktgleich') assert.ok(Math.max(...xs) - Math.min(...xs) > 379 || Math.max(...ys) - Math.min(...ys) > r.height - 89, name);
+  }
+});
