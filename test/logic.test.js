@@ -240,3 +240,14 @@ test('„Was ist neu?“ wird mit jeder Version nachgeführt', () => {
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   assert.equal(read('index.html').match(/id="info-new" data-version="([^"]+)"/)[1], read('js/app.js').match(/VERSION = '([^']+)'/)[1]);
 });
+
+test('Route als Link: hin und zurück bleibt sie gleich, Fremdes wird abgewiesen oder bereinigt', () => {
+  const route = { start: { lat: 48.5411, lon: 9.4278, name: 'Grabenstetten „Süd“ 🪂' }, points: [{ lat: 48.57, lon: 8.81 }], closed: true };
+  const back = L.decodeShare(L.encodeShare(route, 300, Date.UTC(2027, 0, 2, 13)));
+  assert.deepEqual(back, { route, height: 300, departure: Date.UTC(2027, 0, 2, 13) });
+  const code = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+  for (const bad of ['', 'abc', '%%%', code(null), code({ v: 2, p: [[1, 2]] }), code({ v: 1, p: [] }), code({ v: 1, p: [['48', 9]] }), code({ v: 1, p: [[91, 9]] }), code({ v: 1, p: Array(201).fill([1, 2]) })]) assert.equal(L.decodeShare(bad), null, bad);
+  const odd = L.decodeShare(code({ v: 1, p: [[1, 2, 'a\u202e\n<b>' + 'x'.repeat(99)]], c: 1, h: 5000, t: 'x', extra: 1 }));
+  assert.equal(odd.route.start.name, 'a<b>' + 'x'.repeat(56));
+  assert.deepEqual([odd.route.closed, odd.height, odd.departure], [false, null, null]);
+});

@@ -582,6 +582,7 @@
     $('#btn-close').title = route.closed ? 'Rückweg zum Start entfernen' : 'Route zurück zum Startplatz schließen';
     $('#btn-undo').disabled = !history.length;
     $('#btn-export').disabled = !has;
+    $('#btn-share').disabled = !has;
     $('#btn-fit').disabled = !route.start;
     $('#btn-clear').disabled = !route.start;
 
@@ -794,11 +795,13 @@
       + (c && c.tank && o ? ` Tank ${num(c.tank)} L reicht ${dur(c.endurance)} (Trimmer langsam), ${dur(o.endurance)} (schnell).` : '') : '');
   }
 
+  let warned = [];
   function renderWarnings(all, fc, fo, fuelC, fuelO, wind, profile, base) {
     const list = [];
     let count = 0; // nur echte Warnungen, keine Hinweise zum Stand der Prüfung
+    warned = []; // ihre Texte, für die geteilte Nachricht
     const note = (cls, ...content) => list.push(el('div', { class: 'note ' + cls }, ...content));
-    const add = (cls, text) => { count++; note(cls, text); };
+    const add = (cls, text) => { count++; warned.push(text); note(cls, text); };
     const w = wing();
     if (!w) note('warn', 'Lege in den Einstellungen einen Motorschirm an.');
     if (fc && fc.hours == null) add('bad', fo && fo.hours != null ? 'Mit Trimmer langsam ist die Route bei diesem Wind nicht fliegbar.' : 'Der Wind ist zu stark: Die Route ist so nicht fliegbar.');
@@ -1273,6 +1276,102 @@
       el('p', { class: 'sub' }, 'Direkt an eine App teilen kann der Browser diese Dateien nicht. Das kommt mit der Android-App.'));
   }
 
+  // ---------- Teilen ----------
+  const shareLink = () => `${location.origin}${location.pathname}#route=${Logic.encodeShare(route, height, departure())}`;
+
+  // Die Nachricht sagt dasselbe wie die App, auch wenn die Route so nicht fliegbar ist
+  function shareText(link) {
+    const all = pts(), w = wing(), s = route.start, base = startElev;
+    const profile = wx && !nilWind ? Logic.profileAt(wx.wind, departure()) : null;
+    const wind = profile && base != null ? Logic.windAt(profile, base + height) : null;
+    const lines = [`🪂 Geplante Route ab ${s.name || `${s.lat.toFixed(4)}, ${s.lon.toFixed(4)}`}`];
+    const date = new Date(departure()).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' });
+    lines.push(nilWind ? 'Ohne Wetter geplant (Nullwind)' : `${date}, Abflug ${clock(departure())} Uhr`);
+    const time = speed => Logic.flight(all, speed, wind).hours;
+    let flying = '';
+    if (w) {
+      const slow = time(w.closed), fast = time(w.open), say = h => h == null ? 'nicht fliegbar' : dur(h);
+      flying = `, Flugzeit ${say(slow)} (Trimmer langsam) oder ${say(fast)} (schnell)${wind || nilWind ? '' : ', ohne Wind gerechnet'}`;
+    }
+    lines.push(km(Logic.totalDistance(all)) + flying);
+    lines.push(base != null ? `Flughöhe ${fmtHeight(base + height)} AMSL${wind ? `, Wind dort ${fmtSpeed(wind.speed)} aus ${dirName(wind.dir)}` : ''}` : `Flughöhe ${fmtHeight(height)} über Start`);
+    if (!nilWind) {
+      const g = startSurface(profile);
+      if (g && g.wind) lines.push(`Am Boden ${fmtSpeed(g.wind.speed)} aus ${dirName(g.wind.dir)}${g.gust != null ? `, Böen ${fmtSpeed(g.gust)}` : ''}`);
+      lines.push(profile ? `Vorhersage ${Data.MODELS[model].name}, Stand ${new Date(wxAt).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' })} ${clock(wxAt)} Uhr` : 'Ohne Winddaten');
+    }
+    // „deine Grenze“ gilt nur für den Absender
+    if (warned.length) lines.push('⚠️ Warnungen:', ...warned.map(t => '- ' + t.replace(/ \(deine Grenze: [^)]*\)/, '')));
+    lines.push('Ohne Gewähr, bitte selbst prüfen.', 'Route öffnen: ' + link);
+    return lines.join('\n');
+  }
+
+  function shareDialog() {
+    if (pts().length < 2) return;
+    const link = shareLink();
+    const text = el('textarea', { class: 'text share-text', rows: '9', 'aria-label': 'Nachricht' });
+    text.value = shareText(link);
+    const status = el('p', { class: 'sub', role: 'status' });
+    const loading = !nilWind && (wxState === 'loading' || wxState === 'idle') || groundState === 'loading';
+    const preview = el('div', { class: 'share-picture' }, el('p', { class: 'sub' }, 'Bild wird erstellt …'));
+    const attach = el('input', { type: 'checkbox', checked: true });
+    let picture = null; // muss vor dem Antippen fertig sein, sonst lehnt der Browser das Teilen ab
+    const save = el('button', { type: 'button', class: 'btn', disabled: true, onclick: () => download(picture) }, 'Bild speichern');
+    const share = navigator.share && el('button', { type: 'button', class: 'btn primary', onclick: () => {
+      const data = { text: text.value };
+      if (attach.checked && picture && navigator.canShare?.({ files: [picture] })) data.files = [picture];
+      navigator.share(data).catch(e => { if (e.name !== 'AbortError') status.textContent = 'Teilen ging nicht. Kopiere den Text und speichere das Bild.'; });
+    } }, 'Teilen …');
+    const copy = el('button', { type: 'button', class: 'btn', onclick: () => {
+      const manual = () => { text.select(); status.textContent = 'Der Text ist markiert: Kopiere ihn mit Strg+C oder über das Menü.'; };
+      if (!navigator.clipboard) return manual();
+      navigator.clipboard.writeText(text.value).then(() => { status.textContent = 'Text kopiert.'; }, manual);
+    } }, 'Text kopieren');
+    const mail = el('button', { type: 'button', class: 'btn', onclick: () => {
+      location.href = `mailto:?subject=${encodeURIComponent('Geplante Route')}&body=${encodeURIComponent(text.value.replace(/\n/g, '\r\n'))}`;
+    } }, 'E-Mail');
+    openDialog('Teilen',
+      loading ? el('p', { class: 'note warn' }, 'Wetter oder Gelände laden noch. Warte kurz und öffne „Teilen“ neu.') : null,
+      text, preview,
+      share ? el('label', { class: 'check' }, attach, 'Bild mitschicken') : null,
+      el('div', { class: 'buttons share-buttons' }, share, copy, mail, save), status,
+      el('p', { class: 'sub' }, 'Der Link enthält die Route, die Namen ihrer Punkte, Flughöhe und Abflugzeit. Wer ihn hat, sieht das.'));
+    const all = pts();
+    routePicture(all, km(Logic.totalDistance(all)) + (route.start.name ? ' ab ' + route.start.name : '')).then(({ blob, map: withMap }) => {
+      if (!blob || !preview.isConnected) return;
+      picture = new File([blob], 'route.png', { type: 'image/png' });
+      const url = URL.createObjectURL(blob);
+      preview.replaceChildren(el('img', { src: url, alt: 'Bild der Route', onload: () => URL.revokeObjectURL(url) }),
+        ...(withMap ? [] : [el('p', { class: 'sub' }, 'Die Karte ließ sich nicht laden, das Bild zeigt nur die Route.')]));
+      save.disabled = false;
+    }).catch(() => preview.replaceChildren(el('p', { class: 'sub' }, 'Das Bild ließ sich nicht erstellen.')));
+  }
+
+  // Ein geöffneter Link: die eigene Route wird nie ungefragt ersetzt
+  function openShared() {
+    if (!location.hash.startsWith('#route=')) return;
+    const shared = Logic.decodeShare(location.hash.slice(7));
+    window.history.replaceState(null, '', location.pathname + location.search);
+    if (!shared) { openDialog('Geteilte Route', el('p', { class: 'note warn' }, 'Der Link enthält keine gültige Route. Vielleicht ist er unvollständig kopiert.')); return; }
+    const load = () => {
+      closeDialog();
+      if (shared.height) { height = shared.height; store.set('height', height); }
+      // nur eine Zeit übernehmen, die noch in der Zukunft und in der Vorhersage liegt
+      const t = shared.departure;
+      if (t && t >= thisMinute() && t < midnight(Date.now()) + (Data.DAYS - 1) * 86400e3) showDeparture(t);
+      map.closePopup();
+      edit(() => { route = shared.route; });
+      fitRoute();
+    };
+    if (!route.start) { load(); return; }
+    const all = Logic.routePoints(shared.route.start, shared.route.points, shared.route.closed);
+    openDialog('Geteilte Route öffnen?',
+      el('p', {}, `${shared.route.start.name ? `Ab ${shared.route.start.name}, ` : ''}${km(Logic.totalDistance(all))}. Sie ersetzt deine jetzige Route auf der Karte.`),
+      el('p', { class: 'sub' }, '„Rückgängig“ holt deine Route zurück, solange die App offen ist. Dauerhaft behältst du sie über „Speichern / Laden“.'),
+      el('div', { class: 'buttons' }, el('button', { type: 'button', class: 'btn primary', onclick: load }, 'Öffnen'),
+        el('button', { type: 'button', class: 'btn', onclick: closeDialog }, 'Meine behalten')));
+  }
+
   const PLACE = 'M12 21s7-6.1 7-11.5a7 7 0 0 0-14 0C5 14.9 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z';
   const DOWNLOAD = 'M12 4v11M8 11l4 4 4-4M5 19h14';
   const TRASH = 'M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v5M14 11v5';
@@ -1448,6 +1547,9 @@
   $('#btn-close').addEventListener('click', () => { map.closePopup(); edit(() => { route.closed = !route.closed; }); });
   $('#btn-undo').addEventListener('click', undo);
   $('#btn-export').addEventListener('click', exportDialog);
+  $('#btn-share').addEventListener('click', shareDialog);
+  // Link angetippt, während die App schon offen ist
+  addEventListener('hashchange', () => { if (!consent.open) openShared(); });
   $('#btn-routes').addEventListener('click', routesDialog);
   $('#btn-clear').addEventListener('click', () => { map.closePopup(); clearRoute(); });
   $('#weather-mode').addEventListener('click', e => {
@@ -1504,6 +1606,7 @@
       el('div', { class: 'buttons' }, here, el('button', { type: 'button', class: problem ? 'btn primary' : 'btn', onclick: search }, 'Ort suchen')));
   }
   function greet() {
+    openShared();
     if (!store.get('welcome', false)) return;
     store.set('welcome', false);
     if (!route.start) welcome();

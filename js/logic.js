@@ -415,6 +415,38 @@
     });
   }
 
+  // ---------- Route als Link ----------
+  // Die Route steckt im Teil hinter „#“, der nie an einen Server geht: #route=<base64url von JSON>
+  const SHARE_POINTS = 200;
+  function encodeShare({ start, points, closed }, height, departure) {
+    const point = p => [+p.lat.toFixed(5), +p.lon.toFixed(5), ...(p.name ? [p.name] : [])];
+    const data = { v: 1, p: [start, ...points].map(point), c: closed ? 1 : 0, h: height, ...(departure ? { t: Math.round(departure / 60e3) } : {}) };
+    const bytes = new TextEncoder().encode(JSON.stringify(data));
+    return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  // Ein Link kommt von Fremden: alles prüfen, nur bekannte Felder übernehmen; sonst null
+  function decodeShare(code) {
+    try {
+      if (typeof code !== 'string' || code.length > 20000 || !/^[\w-]+$/.test(code)) return null;
+      const raw = atob(code.replace(/-/g, '+').replace(/_/g, '/'));
+      const data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(raw, c => c.charCodeAt(0))));
+      if (data.v !== 1 || !Array.isArray(data.p) || !data.p.length || data.p.length > SHARE_POINTS) return null;
+      const within = (v, max) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max;
+      const list = data.p.map(p => {
+        if (!Array.isArray(p) || !within(p[0], 85) || !within(p[1], 180)) throw new Error('Punkt');
+        // Steuer- und Richtungszeichen raus, Länge begrenzt
+        const name = typeof p[2] === 'string' ? Array.from(p[2].replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\uFFFE\uFFFF]/gu, '')).slice(0, 60).join('').trim() : '';
+        return { lat: p[0], lon: p[1], ...(name ? { name } : {}) };
+      });
+      const [start, ...points] = list;
+      return {
+        route: { start, points, closed: data.c === 1 && points.length > 0 },
+        height: Number.isInteger(data.h) && data.h >= 100 && data.h <= 1000 ? data.h : null,
+        departure: within(data.t, 1e8) && data.t > 0 ? data.t * 60e3 : null
+      };
+    } catch { return null; }
+  }
+
   // XCTrack-Aufgabe, Version 1
   function toXctsk(wps) {
     return JSON.stringify({
@@ -466,7 +498,7 @@
     distance, bearing, routePoints, legs, totalDistance, samplePath, center,
     toVec, fromVec, profileAt, surfaceAt, windAt, windUnsure, PRESSURE, NEAR, tilePixel, terrarium, surfaceHeight, peaks, loadError, sunTimes, calmLevel, LIMITS, windLevel, thermLevel, maxWind, shear,
     groundSpeed, range, tailwind, flight, fuel, thermalStrength, thermalAt, roughness, calmClass, compareHeights,
-    fold, parseCoords, searchFields, named, toXctsk, toGpx, toKml, toCup, cupAngle
+    fold, parseCoords, searchFields, named, encodeShare, decodeShare, toXctsk, toGpx, toKml, toCup, cupAngle
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;

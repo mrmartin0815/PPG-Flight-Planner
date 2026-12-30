@@ -87,7 +87,7 @@ a{color:var(--accent)}
 .trims b.low{background:var(--y);color:var(--yi)}
 #k-fuel-same{grid-column:1/-1;justify-self:end;font-size:11px}
 #k-note{grid-column:1/-1;justify-self:center;background:var(--y);color:var(--yi);border-radius:var(--r-tag);padding:2px 10px;margin-top:4px;font-size:12px;font-weight:700}
-#actions{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;margin:10px 12px 0;padding:4px;background:var(--card);border-radius:var(--r-card);box-shadow:var(--lift)}
+#actions{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;margin:10px 12px 0;padding:4px;background:var(--card);border-radius:var(--r-card);box-shadow:var(--lift)}
 .tool{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:58px;padding:7px 1px 4px;border-radius:14px;font-size:12px;font-weight:600;line-height:1.15;text-align:center}
 .tool svg{width:22px;height:22px;flex:none;color:var(--accent)}
 .tool:disabled svg{color:inherit}
@@ -336,3 +336,9 @@ dialog.page #dlg-body>ul li{margin:0 0 10px}
 dialog.page #dlg-body>.btn{background:var(--card);margin:0 0 6px}
 /* der Hinweis oben würde sonst über dem Namen im Kartenfenster liegen */
 body:has(.leaflet-popup) #hint{visibility:hidden}
+
+/* Teilen: Nachricht und Bild */
+textarea.text.share-text{display:block;width:100%;height:auto;padding:10px 12px;box-sizing:border-box;resize:vertical;font:inherit;font-size:14px;line-height:1.4}
+.share-picture{margin:10px 0 0}
+.share-picture img{display:block;width:100%;max-width:260px;margin:0 auto;border-radius:var(--r-ctl)}
+.share-buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
