@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.38'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.39'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -36,6 +36,14 @@
   let wingId = store.get('wingId', wings[0] && wings[0].id);
   let reserveMin = store.get('reserve', 30);
   let limits = { ...Logic.LIMITS, ...store.get('limits', {}) };
+  // Windgrenzen gelten je Schirm; Thermik und Scherwind (in limits) für alle.
+  // Schirme von früher bekommen einmal die bisher gemeinsamen Werte.
+  const WIND_LIMITS = [['ground', 'Bodenwind'], ['gust', 'Böen'], ['spread', 'Böigkeit'], ['alt', 'Höhenwind']];
+  const windLimits = from => Object.fromEntries(WIND_LIMITS.map(([k]) => [k, from[k].slice()]));
+  if (wings.some(w => !w.limits)) {
+    for (const w of wings) w.limits = w.limits || windLimits(limits);
+    store.set('wings', wings);
+  }
   let nilWind = false; // Nullwind: ohne Wetterdaten rechnen; beim Start immer aus
   let types = store.get('types', ['L', 'M', 'S', 'G']);
   let favs = store.get('favs', []);
@@ -776,9 +784,10 @@
 
   // Wind, Böen, Scherung und Thermik gegen die eigenen Grenzen (Einstellungen), alles zur Abflugzeit
   function weatherWarnings(add, wind, profile, base) {
+    const w = wing(), own = w ? w.limits : Logic.LIMITS;
     const check = (v, key, text) => {
-      const level = Logic.windLevel(Math.round(v), limits[key]);
-      if (level) add(level === 2 ? 'bad' : 'warn', `${text} (deine Grenze: ${num(limits[key][level - 1], 0)} km/h).`);
+      const level = Logic.windLevel(Math.round(v), own[key]);
+      if (level) add(level === 2 ? 'bad' : 'warn', `${text} (deine Grenze: ${num(own[key][level - 1], 0)} km/h).`);
     };
     const g = startSurface(profile);
     if (g) {
@@ -913,7 +922,7 @@
 
   function wingForm(w) {
     const isNew = !w;
-    w = w || { id: uid(), name: '', closed: 40, open: 50, burn: 4, burnOpen: 5, tank: 11.5 };
+    w = w || { id: uid(), name: '', closed: 40, open: 50, burn: 4, burnOpen: 5, tank: 11.5, limits: windLimits(Logic.LIMITS) };
     const dec = v => v == null ? '' : String(v);
     // Beschriftung immer in zwei Zeilen, damit die Felder nebeneinander auf gleicher Höhe stehen
     const n = (label, value, required) => field(Array.isArray(label) ? el('span', {}, label[0], el('br'), label[1]) : label, { type: 'number', step: 'any', min: '0.1', inputmode: 'decimal', value: dec(value), required });
@@ -927,17 +936,31 @@
     closed.addEventListener('input', check);
     open.addEventListener('input', check);
     check();
+    const bounds = WIND_LIMITS.map(([key, label]) => ({ key, label, inputs: ['grün bis', 'gelb bis'].map((head, i) =>
+      el('input', { class: 'text', type: 'number', min: '0.1', step: 'any', inputmode: 'decimal', value: String(w.limits[key][i]), required: true, 'aria-label': `${label}: ${head}` })) }));
+    for (const { inputs: [green, yellow] } of bounds) {
+      const order = () => yellow.setCustomValidity(+yellow.value < +green.value ? '„gelb bis“ darf nicht kleiner sein als „grün bis“.' : '');
+      green.addEventListener('input', order);
+      yellow.addEventListener('input', order);
+      order();
+    }
+    const standard = () => bounds.forEach(b => b.inputs.forEach((x, i) => { x.value = Logic.LIMITS[b.key][i]; x.setCustomValidity(''); }));
     openDialog(isNew ? 'Neuer Motorschirm' : 'Motorschirm',
       el('form', {
         onsubmit: e => {
           e.preventDefault();
-          Object.assign(w, { name: name.value.trim() || 'Schirm', closed: +closed.value, open: +open.value, burn: +burn.value, burnOpen: burnOpen.value ? +burnOpen.value : null, tank: +tank.value });
+          Object.assign(w, { name: name.value.trim() || 'Schirm', closed: +closed.value, open: +open.value, burn: +burn.value, burnOpen: burnOpen.value ? +burnOpen.value : null, tank: +tank.value,
+            limits: Object.fromEntries(bounds.map(b => [b.key, b.inputs.map(x => +x.value)])) });
           if (isNew) { wings.push(w); wingId = w.id; store.set('wingId', wingId); }
           saveWings();
           settings();
         }
       }, ln, el('div', { class: 'two' }, lc, lo, lb, lbo), lt,
         el('p', { class: 'sub', style: 'margin:0 0 10px' }, 'Bleibt der Verbrauch für Trimmer schnell leer, gilt der für langsam.'),
+        el('h3', {}, 'Windgrenzen'),
+        el('p', { class: 'sub', style: 'margin:0' }, 'Gelbe und rote Hinweise richten sich nach diesen Werten. Böigkeit ist Böen minus Wind.'),
+        el('div', { class: 'limits', style: 'margin:0 0 8px' }, limitHead('Wind in km/h', 'grün bis', 'gelb bis'), bounds.flatMap(b => [el('span', {}, b.label), ...b.inputs])),
+        el('div', { class: 'buttons' }, el('button', { class: 'btn small', type: 'button', onclick: standard }, 'Standard-Windgrenzen')),
         el('div', { class: 'buttons' },
           el('button', { class: 'btn primary', type: 'submit' }, 'Speichern'),
           el('button', { class: 'btn', type: 'button', onclick: settings }, 'Abbrechen'),
@@ -949,7 +972,9 @@
     render();
   }
 
-  // Eingabefelder für die Warngrenzen; gespeichert wird nur eine sinnvolle Eingabe
+  const limitHead = (a, b, c) => [el('small', { class: 'head' }, a), ...[b, c].map(t => el('small', { class: t && 'to-' + (/^grün/.test(t) ? 'g' : /^rot/.test(t) ? 'r' : 'y') }, t))];
+
+  // Eingabefelder für die Warngrenzen, die für alle Schirme gelten; gespeichert wird nur eine sinnvolle Eingabe
   function limitFields() {
     const box = el('div', { class: 'limits' }), status = el('p', { class: 'sub', role: 'status' });
     const input = (value, label, apply) => el('input', { class: 'text', type: 'number', min: '0', step: 'any', inputmode: 'decimal', value: String(value), 'aria-label': label,
@@ -973,15 +998,11 @@
       return values[0] <= values[1] && { ...limits, [key]: values };
     }))];
     const single = (key, label) => [el('span', {}, label), input(limits[key], label, v => ({ ...limits, [key]: v })), el('span', {})];
-    const head = (a, b, c) => [el('small', { class: 'head' }, a), ...[b, c].map(t => el('small', { class: t && 'to-' + (/^grün/.test(t) ? 'g' : /^rot/.test(t) ? 'r' : 'y') }, t))];
     box.append(
-      ...head('Wind in km/h', 'grün bis', 'gelb bis'),
-      ...pair('ground', 'Bodenwind', ['grün bis', 'gelb bis']), ...pair('gust', 'Böen', ['grün bis', 'gelb bis']),
-      ...pair('spread', 'Böigkeit', ['grün bis', 'gelb bis']), ...pair('alt', 'Höhenwind', ['grün bis', 'gelb bis']),
-      ...head('Thermik in m/s', 'gelb ab', 'rot ab'), ...pair('therm', 'Steigen', ['gelb ab', 'rot ab']),
-      ...head('Scherwind', 'warnen ab', ''),
+      ...limitHead('Thermik in m/s', 'gelb ab', 'rot ab'), ...pair('therm', 'Steigen', ['gelb ab', 'rot ab']),
+      ...limitHead('Scherwind', 'warnen ab', ''),
       ...single('shear150', 'Zunahme bis 150 m, km/h'), ...single('shear300', 'Zunahme bis 300 m, km/h'), ...single('turn', 'Drehung, Grad'));
-    return [el('p', { class: 'sub' }, 'Gelbe und rote Hinweise richten sich nach deinen Werten. Sie gelten für alle Schirme. Böigkeit ist Böen minus Wind.'), box, status,
+    return [el('p', { class: 'sub' }, 'Thermik und Scherwind gelten für alle Schirme. Die Windgrenzen stellst du je Schirm unter „Motorschirme“ → „Ändern“ ein.'), box, status,
       el('div', { class: 'buttons' }, el('button', { class: 'btn small', onclick: () => { limits = { ...Logic.LIMITS }; store.set('limits', {}); render(); settings(); } }, 'Standardwerte'))];
   }
 
