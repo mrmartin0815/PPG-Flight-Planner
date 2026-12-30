@@ -11,6 +11,7 @@ Routenplanung für Paramotorflüge: eine PWA in reinem HTML, CSS und JavaScript,
 - Benzinbedarf mit Reserve, Warnung bei zu wenig Sprit oder zu wenig Abstand zum Gelände
 - Export als XCTrack (`.xctsk`), GPX, KML und CUP
 - Motorschirme, Favoriten und Routen werden nur auf dem Gerät gespeichert
+- Infoseite zu Bedienung, Annahmen, Grenzen und Datenquellen (im `<template id="info-page">` in `index.html`, bei Änderungen an der Rechnung mitpflegen)
 
 ## Lokal starten
 

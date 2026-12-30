@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.9'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.10'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -585,11 +585,18 @@
   // ---------- Dialoge ----------
   const dlg = $('#dlg');
   function openDialog(title, ...content) {
+    dlg.classList.remove('page');
     $('#dlg-title').textContent = title;
     $('#dlg-body').replaceChildren(...content.flat().filter(Boolean));
     if (!dlg.open) dlg.showModal();
   }
   const closeDialog = () => dlg.close();
+
+  function infoDialog() {
+    openDialog('Über die App', $('#info-page').content.cloneNode(true), el('p', { class: 'sub' }, `PPG Flugplaner, Version ${VERSION}`));
+    dlg.classList.add('page');
+    $('#dlg-body').scrollTop = 0;
+  }
 
   function nameDialog(value, done) {
     const input = el('input', { class: 'text', value, maxlength: '40', 'aria-label': 'Name' });
@@ -774,6 +781,7 @@
   // ---------- Bedienung ----------
   $('#layers').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setLayer(b.dataset.layer); });
   $('#btn-settings').addEventListener('click', settings);
+  $('#btn-info').addEventListener('click', infoDialog);
   $('#dlg-x').addEventListener('click', closeDialog);
   $('#q').addEventListener('input', showResults);
   $('#q').addEventListener('focus', showResults);

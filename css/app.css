@@ -97,6 +97,15 @@ dialog[open]{display:flex;flex-direction:column}
 .check input{width:22px;height:22px;accent-color:var(--ink)}
 a{color:var(--link)}
 
+dialog.page{width:min(640px,100%);max-width:100%;height:100dvh;max-height:100dvh;border-radius:0;background:var(--bg)}
+dialog.page .dlg-head{padding-top:calc(14px + env(safe-area-inset-top))}
+dialog.page .dlg-head .round{background:var(--card)}
+dialog.page #dlg-body{padding:0 12px calc(20px + env(safe-area-inset-bottom))}
+details.info summary{font-size:17px}
+details.info h3{margin:6px 0 4px}
+details.info ul{margin:0 0 12px;padding-left:20px}
+details.info li{margin-bottom:7px}
+
 .pin{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:#fff;border:3px solid var(--route);color:var(--ink);font-size:12px;font-weight:700;box-shadow:0 1px 6px #0006}
 .pin.start{background:#1f7f47;border-color:#fff;color:#fff;font-size:14px}
 .pin.sel{background:var(--route);color:#fff}
