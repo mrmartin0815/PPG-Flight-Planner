@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.16'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.17'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -789,22 +789,23 @@
       const safe = title.replace(/[^\p{L}\p{N} _.-]+/gu, '-').trim() || 'route';
       return new File([f.make(Logic.named(pts(), route.closed), title)], `${safe}.${f.ext}`, { type: f.type });
     };
-    const canShare = f => { try { return !!navigator.canShare && navigator.canShare({ files: [file(f)] }); } catch { return false; } };
-    let noShare = false;
-    const rows = FORMATS.map(f => {
-      const share = canShare(f);
-      if (!share) noShare = true;
-      return el('div', { class: 'item' },
-        el('span', {}, f.label, el('small', {}, '.' + f.ext)),
-        share && el('button', {
-          class: 'btn small', onclick: () => navigator.share({ files: [file(f)] }).catch(e => {
-            if (e.name !== 'AbortError') { download(file(f)); status.textContent = 'Teilen ging nicht, die Datei wurde heruntergeladen.'; }
-          })
-        }, 'Teilen'),
-        el('button', { class: 'btn small', onclick: () => { download(file(f)); status.textContent = 'Heruntergeladen. Öffne die Datei in den Downloads mit deiner Navi-App.'; } }, 'Laden'));
-    });
+    // Teilen gibt es bewusst nicht: Chrome meldet es teils als möglich und lehnt diese Dateiarten dann ab
+    const rows = FORMATS.map(f => el('div', { class: 'item' },
+      el('span', {}, f.label, el('small', {}, '.' + f.ext)),
+      el('button', {
+        class: 'round download', title: 'Herunterladen', 'aria-label': `${f.label} herunterladen`,
+        onclick: () => { download(file(f)); status.textContent = `.${f.ext} heruntergeladen. Öffne die Datei in den Downloads mit deiner Navi-App.`; }
+      }, downloadIcon())));
     openDialog('Export', ln, el('div', { class: 'list' }, rows), status,
-      noShare && el('p', { class: 'sub' }, 'Direktes Teilen dieser Formate erlaubt der Browser nicht. Das kommt mit der Android-App.'));
+      el('p', { class: 'sub' }, 'Direkt an eine App teilen kann der Browser diese Dateien nicht. Das kommt mit der Android-App.'));
+  }
+
+  function downloadIcon() {
+    const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
+    for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(k, v);
+    path.setAttribute('d', 'M12 4v11M8 11l4 4 4-4M5 19h14');
+    svg.append(path);
+    return svg;
   }
 
   // ---------- Gespeicherte Routen ----------
