@@ -84,6 +84,19 @@
     return 'Open-Meteo ist nicht erreichbar (Verbindung fehlgeschlagen oder blockiert).';
   }
 
+  // Geländeprofil auf höchstens n Stützstellen verdichten; je Abschnitt bleibt der höchste Punkt erhalten
+  function peaks(samples, n) {
+    if (samples.length <= n) return samples.slice();
+    const out = [samples[0]], inner = n - 2, size = (samples.length - 2) / inner;
+    for (let i = 0; i < inner; i++) {
+      let best = null;
+      for (let k = 1 + Math.floor(i * size); k < 1 + Math.floor((i + 1) * size); k++) if (!best || samples[k].elev > best.elev) best = samples[k];
+      if (best) out.push(best);
+    }
+    out.push(samples[samples.length - 1]);
+    return out;
+  }
+
   // ---------- Wind ----------
   // Geschwindigkeit in km/h, Richtung = woher der Wind kommt
   const toVec = (speed, dir) => ({ u: -speed * Math.sin(dir * RAD), v: -speed * Math.cos(dir * RAD) });
@@ -397,7 +410,7 @@
 
   const api = {
     distance, bearing, routePoints, legs, totalDistance, samplePath, center,
-    toVec, fromVec, profileAt, surfaceAt, windAt, windUnsure, PRESSURE, NEAR, tilePixel, terrarium, loadError, sunTimes, calmLevel,
+    toVec, fromVec, profileAt, surfaceAt, windAt, windUnsure, PRESSURE, NEAR, tilePixel, terrarium, peaks, loadError, sunTimes, calmLevel,
     groundSpeed, tailwind, flight, fuel, thermalStrength, thermalAt, roughness, calmClass, compareHeights,
     fold, parseCoords, searchFields, named, toXctsk, toGpx, toKml, toCup, cupAngle
   };

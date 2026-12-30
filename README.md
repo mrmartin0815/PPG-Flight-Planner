@@ -7,6 +7,7 @@ Routenplanung für Paramotorflüge: eine PWA in reinem HTML, CSS und JavaScript,
 - Karte, Satellit und Topo; Flugplätze in Europa als Marker, Suche nach Name, ICAO-Kennung oder Koordinaten
 - Route per Touch oder Maus: Punkte setzen, verschieben, löschen, dazwischen einfügen, zurück zum Start
 - Flugzeit mit Trimmer langsam und schnell, Gegen- und Rückenwind je Abschnitt
+- Höhenprofil: Gelände und Flughöhe entlang der Route
 - Abflugtag und -zeit, Höhenvergleich mit kürzester Flugzeit und ruhigster Luft
 - Benzinbedarf mit Reserve, Warnung bei zu wenig Sprit oder wenn das Gelände die Flughöhe erreicht
 - Export als XCTrack (`.xctsk`), GPX, KML und CUP

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.21'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.22'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -243,6 +243,7 @@
   }
   function changed() {
     selected = null;
+    profileAt = null;
     store.set('current', route);
     drawRoute();
     update();
@@ -456,7 +457,7 @@
       const hs = await Data.elevations([all[0], ...samples]);
       if (seq !== routeSeq) return;
       startElev = hs[0];
-      terrain = samples.map((s, i) => ({ at: s.at, elev: hs[i + 1] }));
+      terrain = samples.map((s, i) => ({ ...s, elev: hs[i + 1] }));
       groundState = 'ok';
     } catch {
       if (seq !== routeSeq) return;
@@ -522,6 +523,7 @@
     renderNoWind(all, w);
     renderFuel(fuelC, fuelO);
     renderSun(all, fc, fo, w);
+    renderProfile(all, base);
     renderWarnings(all, fc, fo, fuelC, fuelO, wind, profile, base);
     renderOptimum(all, w, profile, base);
   }
@@ -567,6 +569,83 @@
     line.textContent = s && s.rise != null
       ? `Sonne am Startplatz: Aufgang ${clock(s.rise)}, Untergang ${clock(s.set)}` + (all.length > 1 && w ? `. Landung etwa ${clock(landing(all, fc, fo, w))}.` : '.') : '';
   }
+
+  // ---------- Höhenprofil ----------
+  const spot = L.layerGroup().addTo(map); // Stelle auf der Karte, die im Profil gewählt ist
+  const svg = (tag, attrs, text) => {
+    const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    if (text != null) n.textContent = text;
+    return n;
+  };
+  let profileAt = null; // gewählte Stelle in Metern ab Start
+
+  function renderProfile(all, base) {
+    const card = $('#profile'), box = $('#profile-chart');
+    card.hidden = !(terrain && base != null && all.length > 1);
+    spot.clearLayers();
+    if (card.hidden) { box.replaceChildren(); return; }
+    const W = Math.max(240, box.clientWidth), H = 160, left = 38, right = 6, top = 8, bottom = 20;
+    const alt = base + height, total = terrain[terrain.length - 1].at || 1;
+    const pts2 = Logic.peaks(terrain, Math.round(W - left - right));
+    const lowest = pts2.reduce((m, p) => Math.min(m, p.elev), alt), highest = pts2.reduce((m, p) => Math.max(m, p.elev), alt);
+    const step = [50, 100, 200, 500, 1000].find(s => (highest - lowest) / s <= 4) || 2000;
+    const y0 = Math.floor(lowest / step) * step, y1 = Math.ceil((highest + step / 4) / step) * step;
+    const x = at => left + at / total * (W - left - right);
+    const y = m => top + (y1 - m) / (y1 - y0) * (H - top - bottom);
+    const g = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': `Höhenprofil: Flughöhe ${Math.round(alt)} m AMSL über dem Gelände entlang der Route` });
+    for (let m = y0; m <= y1; m += step) {
+      g.append(svg('line', { x1: left, x2: W - right, y1: y(m), y2: y(m), class: 'grid' }), svg('text', { x: left - 5, y: y(m) + 4, 'text-anchor': 'end' }, m));
+    }
+    const line = pts2.map(p => `${x(p.at).toFixed(1)},${y(p.elev).toFixed(1)}`).join(' L');
+    const area = `M${left},${y(y0)} L${line} L${W - right},${y(y0)} Z`;
+    g.append(svg('path', { d: area, class: 'ground' }));
+    // Gelände oberhalb der Flughöhe rot
+    const clip = svg('clipPath', { id: 'above' });
+    clip.append(svg('rect', { x: 0, y: 0, width: W, height: Math.max(0, y(alt)) }));
+    g.append(clip, svg('path', { d: area, class: 'conflict', 'clip-path': 'url(#above)' }), svg('path', { d: 'M' + line, class: 'edge' }));
+    // Wendepunkte
+    let at = 0, lastLabel = -99;
+    Logic.legs(all).forEach((l, i, ls) => {
+      at += l.dist;
+      if (i === ls.length - 1) return;
+      const px = x(Math.min(at, total));
+      g.append(svg('line', { x1: px, x2: px, y1: top, y2: H - bottom, class: 'turn' }));
+      if (px - lastLabel > 16 && px > left + 24 && px < W - right - 40) { g.append(svg('text', { x: px, y: H - 5, 'text-anchor': 'middle' }, i + 1)); lastLabel = px; }
+    });
+    g.append(svg('text', { x: left, y: H - 5 }, 'Start'), svg('text', { x: W - right, y: H - 5, 'text-anchor': 'end' }, km(total)));
+    g.append(svg('line', { x1: left, x2: W - right, y1: y(alt), y2: y(alt), class: 'flight' }));
+    const cursor = svg('line', { y1: top, y2: H - bottom, class: 'cursor', visibility: 'hidden' });
+    const dot = svg('circle', { r: 4, class: 'dot', visibility: 'hidden' });
+    g.append(cursor, dot);
+    box.replaceChildren(g);
+
+    const out = $('#profile-read');
+    const pick = d => {
+      // nächster Punkt aus der verdichteten Kurve
+      const p = d == null ? null : pts2.reduce((a, b) => Math.abs(b.at - d) < Math.abs(a.at - d) ? b : a);
+      spot.clearLayers();
+      cursor.setAttribute('visibility', p ? 'visible' : 'hidden');
+      dot.setAttribute('visibility', p ? 'visible' : 'hidden');
+      if (!p) { out.textContent = `Flughöhe ${Math.round(alt)} m AMSL. Zum Ablesen ins Diagramm tippen.`; return; }
+      cursor.setAttribute('x1', x(p.at)); cursor.setAttribute('x2', x(p.at));
+      dot.setAttribute('cx', x(p.at)); dot.setAttribute('cy', y(p.elev));
+      const gap = Math.round(alt - p.elev);
+      out.textContent = `Bei ${km(p.at)}: Gelände ${Math.round(p.elev)} m, ` + (gap > 0 ? `${gap} m über Grund.` : gap ? `${-gap} m über deiner Flughöhe.` : 'genau auf deiner Flughöhe.');
+      L.circleMarker([p.lat, p.lon], { radius: 7, weight: 3, color: '#10212e', fillColor: '#fff', fillOpacity: 1, interactive: false }).addTo(spot);
+    };
+    const move = e => {
+      const r = g.getBoundingClientRect();
+      profileAt = Math.min(total, Math.max(0, ((e.clientX - r.left) * W / r.width - left) / (W - left - right) * total));
+      pick(profileAt);
+    };
+    g.addEventListener('pointerdown', move);
+    g.addEventListener('pointermove', move);
+    g.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { profileAt = null; pick(null); } });
+    pick(profileAt != null && profileAt <= total ? profileAt : null);
+  }
+  // Breite kann sich ändern (Drehen, Fenstergröße)
+  new ResizeObserver(() => { if (!$('#profile').hidden && $('#profile-chart svg') && Math.abs($('#profile-chart').clientWidth - $('#profile-chart svg').width.baseVal.value) > 2) render(); }).observe($('#profile-chart'));
 
   function renderLegs(all, fc, fo, wind) {
     $('#legs').hidden = !(fc && fo);

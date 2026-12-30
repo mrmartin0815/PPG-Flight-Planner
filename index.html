@@ -83,6 +83,12 @@
       <p id="clearance" class="sub" style="margin:0 4px"></p>
     </div>
 
+    <div class="card" id="profile" hidden>
+      <div class="row"><b>Höhenprofil</b><span class="legend"><i class="k-flight"></i>Flughöhe <i class="k-ground"></i>Gelände (m AMSL)</span></div>
+      <div id="profile-chart"></div>
+      <p id="profile-read" class="sub" aria-live="polite"></p>
+    </div>
+
     <div class="when">
       <label class="field">Abflugtag<select id="day"></select></label>
       <label class="field">Abflugzeit<input id="time" type="time"><select id="time-list" aria-label="Abflugzeit"></select></label>
@@ -183,6 +189,8 @@
     <summary>Flughöhe und ruhige Luft</summary>
     <ul>
       <li>Die geplante Höhe (100 bis 1000 m) zählt <b>über dem Startplatz</b>. AMSL ist die Höhe über dem Meer.</li>
+      <li>Die App rechnet mit dieser Höhe über dem Meer auf der ganzen Route. Die Höhe <b>über Grund</b> ändert sich deshalb mit dem Gelände.</li>
+      <li>Das <b>Höhenprofil</b> zeigt Gelände und Flughöhe entlang der Route. Tippe hinein oder fahre mit der Maus darüber, um an einer Stelle den Abstand abzulesen. Die Stelle erscheint auch auf der Karte.</li>
       <li><b>Vorschläge</b> gibt es nur für Höhen, die mindestens 100 m über dem höchsten Gelände der Route liegen. Mindestflughöhen sind je Land verschieden: Die App prüft sie nicht, die Entscheidung liegt bei dir. Ohne Geländedaten gibt es keinen Vorschlag.</li>
       <li><b>Kürzeste Flugzeit:</b> Die App rechnet alle Höhen in 50-m-Schritten mit Trimmer langsam. Bringt eine höhere Stufe weniger als 30 Sekunden, bleibt sie bei der tieferen.</li>
     </ul>

@@ -186,3 +186,12 @@ test('Fehlermeldung nennt den Grund', () => {
   assert.match(L.loadError({ status: 503 }, true), /HTTP 503/);
   assert.match(L.loadError(new TypeError('Failed to fetch'), true), /nicht erreichbar/);
 });
+
+test('Höhenprofil verdichten behält Anfang, Ende und höchsten Punkt', () => {
+  const s = Array.from({ length: 1000 }, (_, i) => ({ at: i * 50, elev: i === 537 ? 900 : 400 }));
+  const p = L.peaks(s, 300);
+  assert.ok(p.length <= 300);
+  assert.equal(p[0].at, 0); assert.equal(p[p.length - 1].at, 999 * 50);
+  assert.equal(Math.max(...p.map(x => x.elev)), 900);
+  assert.equal(L.peaks(s.slice(0, 10), 300).length, 10);
+});
