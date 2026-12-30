@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.67'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.68'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -1216,7 +1216,10 @@
       return box;
     };
     openDialog('Einstellungen',
-      el('div', { class: 'fold-all' }, fold),
+      el('div', { class: 'fold-all' },
+        el('button', { type: 'button', class: 'version', title: 'Geladene Version. Antippen lädt die App neu.', onclick: () => location.reload() },
+          `Version ${VERSION}`, lineIcon('M20 11.5a8 8 0 1 1-2.400-5.700L20 8M20 3.500V8h-4.500')),
+        fold),
       section('Favoriten', () => favs.length ? `${favs.length} gemerkt` : 'Noch keine',
         favList,
         ls, found,
@@ -1545,7 +1548,15 @@
   }
 
   // ---------- Bedienung ----------
-  $('#layers').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setLayer(b.dataset.layer); });
+  // Am Handy klappt die Kartenauswahl erst auf Antippen auf
+  function showLayers(open) {
+    $('#top').classList.toggle('layers-open', open);
+    $('#btn-layers').setAttribute('aria-expanded', open);
+  }
+  $('#btn-layers').addEventListener('click', () => showLayers(!$('#top').classList.contains('layers-open')));
+  $('#layers').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { setLayer(b.dataset.layer); showLayers(false); } });
+  map.on('click movestart', () => showLayers(false));
+  $('#q').addEventListener('focus', () => showLayers(false));
   $('#btn-settings').addEventListener('click', settings);
   $('#btn-info').addEventListener('click', infoDialog);
   $('#btn-locate').addEventListener('click', () => locate());
@@ -1717,8 +1728,6 @@
   }
 
   // ---------- Start ----------
-  $('#version').append(`Version ${VERSION}`, lineIcon('M20 11.5a8 8 0 1 1-2.400-5.700L20 8M20 3.500V8h-4.500'));
-  $('#version').addEventListener('click', () => location.reload());
   setLayer(store.get('layer', 'map'));
   fillWings();
   showDeparture((Math.floor(Date.now() / 3600e3) + 1) * 3600e3); // Vorschlag: nächste volle Stunde

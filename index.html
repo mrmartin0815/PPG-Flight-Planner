@@ -18,7 +18,10 @@
 
 <div id="top">
   <div class="bar">
-    <input id="q" type="search" placeholder="Flugplatz, ICAO oder Koordinaten" autocomplete="off" enterkeyhint="search" aria-label="Flugplatz suchen">
+    <input id="q" type="search" placeholder="Platz, ICAO oder Koordinaten" autocomplete="off" enterkeyhint="search" aria-label="Flugplatz suchen">
+    <button id="btn-layers" type="button" aria-label="Kartenansicht wählen" title="Kartenansicht" aria-expanded="false" aria-controls="layers">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 21 8l-9 5-9-5zM3.500 12.500 12 17l8.500-4.500M3.500 16.500 12 21l8.500-4.500"/></svg>
+    </button>
   </div>
   <div id="results" role="listbox" hidden></div>
   <div class="under">
@@ -27,7 +30,6 @@
     <button data-layer="sat">Satellit</button>
     <button data-layer="topo">Topo</button>
   </div>
-  <button id="version" title="Geladene Version. Antippen lädt die App neu."></button>
   </div>
   <div id="range-box" hidden>
     <div id="range-head">
@@ -335,8 +337,9 @@
   <p class="sub">Geländedaten im Einzelnen: Europa: erstellt mit Daten und Informationen von Copernicus, finanziert von der Europäischen Union (EU-DEM). Österreich: © offene Daten Österreichs, Digitales Geländemodell (DGM). Norwegen: © Kartverket. Großbritannien: © Environment Agency copyright and/or database right 2015. All rights reserved. Nördlich von 60°: ArcticDEM, erstellt aus Bildern von DigitalGlobe, Inc., gefördert durch die National Science Foundation (1043681, 1559691, 1542736). Weitere: SRTM und GMTED2010 mit Dank an den U.S. Geological Survey, ETOPO1 von der U.S. National Oceanic and Atmospheric Administration.</p>
 </template>
 
-<template id="info-new" data-version="1.67">
+<template id="info-new" data-version="1.68">
   <ul>
+    <li><b>Mehr Karte am Handy:</b> Die Kartenauswahl steckt im Knopf rechts in der Suche. Die Versionsnummer steht jetzt oben in den Einstellungen.</li>
     <li><b>Reichweite am Handy:</b> kleines Feld, die ganze Fläche im Bild, die beiden Linien besser unterscheidbar.</li>
     <li><b>Teilen per E-Mail:</b> Das Bild kommt jetzt mit, am Handy über „Teilen“, am PC durch Einfügen.</li>
     <li><b>Teilen:</b> Das Kartenbild ist wieder quadratisch und zeigt mehr von der Umgebung.</li>
