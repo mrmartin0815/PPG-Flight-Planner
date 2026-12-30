@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.28'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.29'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -22,7 +22,14 @@
 
   // ---------- Zustand ----------
   const TYPES = { L: 'Große Flughäfen', M: 'Mittlere Flughäfen', S: 'Kleine Flugplätze', G: 'Graspisten', H: 'Heliports', O: 'Sonstige (Ballon, Wasser)' };
-  let wings = store.get('wings', [{ id: 'w1', name: 'Ozone Spyder 4', closed: 40, open: 50, burn: 4.5, burnOpen: null, tank: 11.5 }]);
+  let wings = store.get('wings', [{ id: 'w1', name: 'Ozone Spyder 4', closed: 40, open: 50, burn: 4, burnOpen: 5, tank: 11.5 }]);
+  // Die unveränderte frühere Vorgabe (4,5 L/h) auf die neuen Verbrauchswerte heben; eigene Werte bleiben
+  for (const w of wings) {
+    if (w.id === 'w1' && w.name === 'Ozone Spyder 4' && w.burn === 4.5 && w.burnOpen == null && w.tank === 11.5) {
+      Object.assign(w, { burn: 4, burnOpen: 5 });
+      store.set('wings', wings);
+    }
+  }
   let wingId = store.get('wingId', wings[0] && wings[0].id);
   let reserveMin = store.get('reserve', 30);
   let limits = { ...Logic.LIMITS, ...store.get('limits', {}) };
@@ -689,7 +696,7 @@
   function renderFuel(c, o) {
     const line = f => f ? `${num(f.used)} L + ${num(f.reserve)} L Reserve = ${num(f.need)} L` : '–';
     $('#fuel-detail').textContent = c || o ? `Benzin Trimmer langsam: ${line(c)}. Schnell: ${line(o)}.`
-      + (c && c.tank ? ` Tank ${num(c.tank)} L reicht ${dur(c.endurance)}.` : '') : '';
+      + (c && c.tank && o ? ` Tank ${num(c.tank)} L reicht ${dur(c.endurance)} (Trimmer langsam), ${dur(o.endurance)} (schnell).` : '') : '';
   }
 
   function renderWarnings(all, fc, fo, fuelC, fuelO, wind, profile, base) {
@@ -865,7 +872,7 @@
 
   function wingForm(w) {
     const isNew = !w;
-    w = w || { id: uid(), name: '', closed: 40, open: 50, burn: 4.5, burnOpen: null, tank: 11.5 };
+    w = w || { id: uid(), name: '', closed: 40, open: 50, burn: 4, burnOpen: 5, tank: 11.5 };
     const dec = v => v == null ? '' : String(v);
     const n = (label, value, required) => field(label, { type: 'number', step: 'any', min: '0.1', inputmode: 'decimal', value: dec(value), required });
     const [ln, name] = field('Name', { class: 'text', value: w.name, required: true, maxlength: '40' });
@@ -966,7 +973,7 @@
     openDialog('Einstellungen',
       el('h3', {}, 'Motorschirme'),
       el('div', { class: 'list' }, wings.map(w => el('div', { class: 'item' },
-        el('span', {}, w.name, el('small', {}, `${w.closed} / ${w.open} km/h · ${num(w.burn)} L/h · Tank ${num(w.tank)} L`)),
+        el('span', {}, w.name, el('small', {}, `${w.closed} / ${w.open} km/h · ${num(w.burn)}${w.burnOpen ? ' / ' + num(w.burnOpen) : ''} L/h · Tank ${num(w.tank)} L`)),
         el('button', { class: 'btn small', onclick: () => wingForm(w) }, 'Ändern')))),
       el('div', { class: 'buttons' }, el('button', { class: 'btn small', onclick: () => wingForm() }, '+ Motorschirm')),
       lr,
