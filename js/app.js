@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.41'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.42'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -972,8 +972,9 @@
           saveWings();
           settings();
         }
-      }, ln, el('div', { class: 'two' }, lc, lo, lb, lbo), lt,
+      }, ln, el('div', { class: 'two' }, lc, lo, lb, lbo),
         el('p', { class: 'sub', style: 'margin:0 0 10px' }, 'Bleibt der Verbrauch für Trimmer schnell leer, gilt der für langsam.'),
+        el('div', { class: 'two' }, lt),
         el('h3', {}, 'Windgrenzen'),
         el('p', { class: 'sub', style: 'margin:0' }, 'Gelbe und rote Hinweise richten sich nach diesen Werten. Böigkeit ist Böen minus Wind.'),
         el('div', { class: 'limits', style: 'margin:0 0 8px' }, limitHead('Wind in ' + speedUnit(), 'grün bis', 'gelb bis'), bounds.flatMap(b => [el('span', {}, b.label), ...b.inputs])),
