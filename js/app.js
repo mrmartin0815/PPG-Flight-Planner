@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.35'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.36'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -1013,6 +1013,22 @@
     modelSelect.value = model;
     const section = (title, ...content) => el('section', { class: 'card' }, el('h3', {}, title), ...content);
     openDialog('Einstellungen',
+      section('Favoriten',
+        favList,
+        ls, found,
+        el('div', { class: 'buttons' },
+          el('button', { class: 'btn', onclick: () => { closeDialog(); tapHandler = p => nameDialog('', n => addFav(p, n)); render(); } }, 'Auf der Karte markieren'),
+          el('button', {
+            class: 'btn', onclick: () => {
+              if (!navigator.geolocation) { locStatus.textContent = 'Dieses Gerät liefert keinen Standort.'; return; }
+              locStatus.textContent = 'Standort wird gesucht …';
+              navigator.geolocation.getCurrentPosition(
+                pos => nameDialog('', n => { const p = { lat: pos.coords.latitude, lon: pos.coords.longitude }; addFav(p, n); setSheet(false); centerOn(p, 13); }),
+                () => { locStatus.textContent = 'Standort nicht verfügbar. Erlaube der App den Zugriff auf den Standort.'; },
+                { enableHighAccuracy: true, timeout: 20000 });
+            }
+          }, 'Aktuellen Standort merken')),
+        locStatus),
       section('Motorschirme',
         el('div', { class: 'list' }, wings.map(w => el('div', { class: 'item' },
           el('span', {}, w.name, el('small', {}, `${w.closed} / ${w.open} km/h · ${num(w.burn)}${w.burnOpen ? ' / ' + num(w.burnOpen) : ''} L/h · Tank ${num(w.tank)} L`)),
@@ -1031,22 +1047,6 @@
         Object.entries(TYPES).map(([k, label]) => el('label', { class: 'check' },
           el('input', { type: 'checkbox', checked: types.includes(k), onchange: e => { types = e.target.checked ? [...types, k] : types.filter(t => t !== k); store.set('types', types); drawFields(); } }), label)),
         el('p', { class: 'sub' }, 'Die Quelle kennt nicht zu jedem Platz die Piste. Graspisten ohne diese Angabe stehen unter „Kleine Flugplätze“.')),
-      section('Favoriten',
-        favList,
-        ls, found,
-        el('div', { class: 'buttons' },
-          el('button', { class: 'btn', onclick: () => { closeDialog(); tapHandler = p => nameDialog('', n => addFav(p, n)); render(); } }, 'Auf der Karte markieren'),
-          el('button', {
-            class: 'btn', onclick: () => {
-              if (!navigator.geolocation) { locStatus.textContent = 'Dieses Gerät liefert keinen Standort.'; return; }
-              locStatus.textContent = 'Standort wird gesucht …';
-              navigator.geolocation.getCurrentPosition(
-                pos => nameDialog('', n => { const p = { lat: pos.coords.latitude, lon: pos.coords.longitude }; addFav(p, n); setSheet(false); centerOn(p, 13); }),
-                () => { locStatus.textContent = 'Standort nicht verfügbar. Erlaube der App den Zugriff auf den Standort.'; },
-                { enableHighAccuracy: true, timeout: 20000 });
-            }
-          }, 'Aktuellen Standort merken')),
-        locStatus),
       section('Daten',
         el('p', { class: 'sub' },
           'Wind: ', el('a', { href: 'https://open-meteo.com/', target: '_blank', rel: 'noopener' }, 'Open-Meteo'), ' (CC BY 4.0), Modelle wie oben gewählt, Thermik von NOAA GFS. ',
