@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.32'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.33'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -677,7 +677,7 @@
     const label = i => i === 0 ? 'S' : route.closed && i === all.length - 1 ? 'S' : String(i);
     const rows = fc.parts.map((l, i) => {
       const t = Math.round(Logic.tailwind(l.course, wind));
-      const time = x => x.gs == null ? '–' : dur(l.dist / 1000 / x.gs);
+      const time = x => x.gs == null ? el('span', { class: 'tag c2' }, 'zu stark') : dur(l.dist / 1000 / x.gs);
       return el('tr', {},
         el('td', {}, `${label(i)} → ${label(i + 1)}`), el('td', {}, km(l.dist)), el('td', {}, Math.round(l.course) % 360 + '°'),
         el('td', {}, !wind ? '–' : t === 0 ? '0' : el('span', { class: 'tag c' + (t > 0 ? 0 : 2) }, (t > 0 ? '+' : '−') + Math.abs(t))),
@@ -685,7 +685,8 @@
     });
     $('#leg-table').replaceChildren(el('table', {},
       el('tr', {}, ['Abschnitt', 'Länge', 'Kurs', 'Wind', 'Langsam', 'Schnell'].map(t => el('th', {}, t))), rows),
-      el('p', { class: 'sub', style: 'margin:0 0 12px' }, nilWind ? 'Nullwind: Zeiten aus Länge und Eigengeschwindigkeit.' : 'Wind: + Rückenwind, − Gegenwind in km/h. Seitenwind ist in der Zeit mit eingerechnet.'));
+      el('p', { class: 'sub', style: 'margin:0 0 12px' }, nilWind ? 'Nullwind: Zeiten aus Länge und Eigengeschwindigkeit.' : 'Wind: + Rückenwind, − Gegenwind in km/h. Seitenwind ist in der Zeit mit eingerechnet.'
+        + ([...fc.parts, ...fo.parts].some(x => x.gs == null) ? ' „zu stark“: Gegen diesen Wind kommst du auf dem Abschnitt nicht an.' : '')));
   }
 
   function renderNoWind(all, w) {
