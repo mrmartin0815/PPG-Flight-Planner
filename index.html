@@ -93,6 +93,21 @@
       <div id="warnings"></div>
     </details>
 
+    <details class="fold" id="when-box" open>
+      <summary><span>Abflug <small class="fold-info" id="when-info"></small></span></summary>
+    <div class="seg mode" id="weather-mode" role="group" aria-label="Rechnen mit Wetter oder Nullwind">
+      <button data-mode="weather" aria-pressed="true">Mit Wetter</button>
+      <button data-mode="nil" aria-pressed="false">Nullwind</button>
+    </div>
+
+    <div class="when" id="departure">
+      <label class="field">Abflugtag<select id="day"></select></label>
+      <label class="field">Abflugzeit<input id="time" type="time"><select id="time-list" aria-label="Abflugzeit"></select></label>
+      <button id="btn-now" class="btn">Jetzt</button>
+    </div>
+    <p id="sun" class="sub"></p>
+    </details>
+
     <details class="fold" id="wing-box" open>
       <summary><span>Motorschirm und Flughöhe <small class="fold-info" id="wing-info"></small></span></summary>
     <label class="field">Motorschirm
@@ -111,21 +126,6 @@
       <div class="row"><span class="legend"><i class="k-flight"></i>Flughöhe <i class="k-ground"></i><span id="profile-unit">Gelände (m AMSL)</span></span></div>
       <div id="profile-chart"></div>
       <p id="profile-read" class="sub" aria-live="polite"></p>
-    </details>
-
-    <details class="fold" id="when-box" open>
-      <summary><span>Abflug <small class="fold-info" id="when-info"></small></span></summary>
-    <div class="seg mode" id="weather-mode" role="group" aria-label="Rechnen mit Wetter oder Nullwind">
-      <button data-mode="weather" aria-pressed="true">Mit Wetter</button>
-      <button data-mode="nil" aria-pressed="false">Nullwind</button>
-    </div>
-
-    <div class="when" id="departure">
-      <label class="field">Abflugtag<select id="day"></select></label>
-      <label class="field">Abflugzeit<input id="time" type="time"><select id="time-list" aria-label="Abflugzeit"></select></label>
-      <button id="btn-now" class="btn">Jetzt</button>
-    </div>
-    <p id="sun" class="sub"></p>
     </details>
 
     <details class="fold" id="wind-card" open>
