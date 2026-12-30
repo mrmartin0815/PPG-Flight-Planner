@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.39'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.40'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -50,6 +50,7 @@
   let routes = store.get('routes', []);
   let route = store.get('current', { start: null, points: [], closed: false });
   let height = store.get('height', 300);
+  let aviation = store.get('units', 'metric') === 'aviation'; // Knoten und Fuß
   let useTerrain = store.get('terrain', true); // aus: nur die Höhe des Startplatzes laden
   let model = store.get('model', 'icon_seamless');
   if (!Data.MODELS[model]) model = 'icon_seamless';
@@ -69,6 +70,15 @@
   // ---------- Formate ----------
   const num = (v, d = 1) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
   const km = m => num(m / 1000, m < 100000 ? 1 : 0) + ' km';
+  // Einheiten: Gespeichert und gerechnet wird immer in km/h und m, nur Anzeige und Eingabe rechnen um
+  const speedUnit = () => aviation ? 'kn' : 'km/h', heightUnit = () => aviation ? 'ft' : 'm';
+  const speedFactor = () => aviation ? 1 / 1.852 : 1, heightFactor = () => aviation ? 1 / 0.3048 : 1;
+  const speedNum = v => Math.round(v * speedFactor()), heightNum = m => Math.round(m * heightFactor());
+  const fmtSpeed = v => `${speedNum(v)} ${speedUnit()}`, fmtHeight = m => `${heightNum(m)} ${heightUnit()}`;
+  const oneDigit = v => Math.round(v * speedFactor() * 10) / 10;
+  // Eingabefeld für eine Geschwindigkeit: Unverändert bleibt der gespeicherte Wert exakt erhalten
+  const speedText = v => String(aviation ? oneDigit(v) : v);
+  const speedValue = (text, before) => text === speedText(before) ? before : aviation ? Math.round(+text * 185.2) / 100 : +text;
   const dur = h => {
     if (h == null) return '–';
     const min = Math.round(h * 60);
@@ -352,7 +362,7 @@
     const act = (label, fn) => el('button', { class: 'btn', onclick: () => { map.closePopup(); fn(); } }, label);
     const box = el('div', { class: 'pop' },
       el('b', {}, 'Startplatz' + (p.name ? `: ${p.name}` : '')),
-      el('small', {}, startElev != null ? `${Math.round(startElev)} m über Meer` : 'Zum Verschieben ziehen'),
+      el('small', {}, startElev != null ? `${fmtHeight(startElev)} über Meer` : 'Zum Verschieben ziehen'),
       el('div', {},
         route.points.length > 0 && !route.closed && act('Zurück zum Start', () => edit(() => { route.closed = true; })),
         isFav(p) ? act('Aus Favoriten entfernen', () => removeFav(p)) : act('★ Als Favorit merken', () => nameDialog(p.name || '', n => addFav(p, n))),
@@ -550,7 +560,8 @@
     $('#k-open').classList.toggle('warn', !!fo && fo.hours == null);
 
     $('#height').value = height;
-    $('#height-v').textContent = `${height} m` + (base != null ? ` = ${Math.round(base + height)} m AMSL` : '');
+    $('#height-v').textContent = fmtHeight(height) + (base != null ? ` = ${fmtHeight(base + height)} AMSL` : '');
+    $('#profile-unit').textContent = `Gelände (${heightUnit()} AMSL)`;
     $('#btn-close').disabled = !route.points.length;
     $('#btn-close').setAttribute('aria-pressed', route.closed);
     $('#btn-close').title = route.closed ? 'Rückweg zum Start entfernen' : 'Route zurück zum Startplatz schließen';
@@ -578,10 +589,10 @@
     else if (wxState === 'error') box.append(`Keine Winddaten: ${wxError} Die Zeiten gelten ohne Wind. `, retry());
     else if (!profile) box.append(`${Data.MODELS[model].name} hat für diesen Zeitpunkt keine Vorhersage. Die Zeiten gelten ohne Wind.`);
     else if (wind) {
-      box.append(el('b', {}, `Wind in ${height} m: ${Math.round(wind.speed)} km/h aus ${dirName(wind.dir)} (${Math.round(wind.dir)}°) `), arrow(wind.dir));
+      box.append(el('b', {}, `Wind in ${fmtHeight(height)}: ${fmtSpeed(wind.speed)} aus ${dirName(wind.dir)} (${Math.round(wind.dir)}°) `), arrow(wind.dir));
     } else box.append(groundState === 'loading' ? 'Gelände wird geladen …' : 'Ohne Höhe des Startplatzes gibt es keinen Wind für deine Flughöhe. Die Zeiten gelten ohne Wind.');
     const ground = startSurface(profile);
-    if (ground && ground.wind) box.append(el('div', { class: 'sub' }, `Boden ${ground.atStart ? 'am Startplatz' : 'im Routengebiet'}: ${Math.round(ground.wind.speed)} km/h aus ${dirName(ground.wind.dir)}` + (ground.gust != null ? `, Böen ${Math.round(ground.gust)} km/h` : '')));
+    if (ground && ground.wind) box.append(el('div', { class: 'sub' }, `Boden ${ground.atStart ? 'am Startplatz' : 'im Routengebiet'}: ${fmtSpeed(ground.wind.speed)} aus ${dirName(ground.wind.dir)}` + (ground.gust != null ? `, Böen ${fmtSpeed(ground.gust)}` : '')));
     if (profile) box.append(el('div', { class: 'sub' }, `${Data.MODELS[model].name} über `, el('a', { href: 'https://open-meteo.com/', target: '_blank', rel: 'noopener' }, 'Open-Meteo'), ' zur Abflugzeit. Höhenwind für die Mitte des Routengebiets.'));
   }
 
@@ -630,16 +641,18 @@
     const alt = base + height, total = terrain[terrain.length - 1].at || 1;
     const pts2 = Logic.peaks(terrain, Math.round(W - left - right));
     const lowest = pts2.reduce((m, p) => Math.min(m, p.elev), alt), highest = pts2.reduce((m, p) => Math.max(m, p.elev), alt);
-    const step = [50, 100, 200, 500, 1000].find(s => (highest - lowest) / s <= 4) || 2000;
-    const y0 = Math.floor(lowest / step) * step, y1 = Math.ceil((highest + step / 4) / step) * step;
+    // Achse in der gewählten Einheit, damit die Zahlen rund sind
+    const f = heightFactor();
+    const step = [50, 100, 200, 500, 1000, 2000].find(s => (highest - lowest) * f / s <= 4) || 5000;
+    const y0 = Math.floor(lowest * f / step) * step, y1 = Math.ceil((highest * f + step / 4) / step) * step;
     const x = at => left + at / total * (W - left - right);
-    const y = m => top + (y1 - m) / (y1 - y0) * (H - top - bottom);
-    const g = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': `Höhenprofil: Flughöhe ${Math.round(alt)} m AMSL über dem Gelände entlang der Route` });
+    const yAt = v => top + (y1 - v) / (y1 - y0) * (H - top - bottom), y = m => yAt(m * f);
+    const g = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': `Höhenprofil: Flughöhe ${fmtHeight(alt)} AMSL über dem Gelände entlang der Route` });
     for (let m = y0; m <= y1; m += step) {
-      g.append(svg('line', { x1: left, x2: W - right, y1: y(m), y2: y(m), class: 'grid' }), svg('text', { x: left - 5, y: y(m) + 4, 'text-anchor': 'end' }, m));
+      g.append(svg('line', { x1: left, x2: W - right, y1: yAt(m), y2: yAt(m), class: 'grid' }), svg('text', { x: left - 5, y: yAt(m) + 4, 'text-anchor': 'end' }, m));
     }
     const line = pts2.map(p => `${x(p.at).toFixed(1)},${y(p.elev).toFixed(1)}`).join(' L');
-    const area = `M${left},${y(y0)} L${line} L${W - right},${y(y0)} Z`;
+    const area = `M${left},${yAt(y0)} L${line} L${W - right},${yAt(y0)} Z`;
     g.append(svg('path', { d: area, class: 'ground' }));
     // Gelände oberhalb der Flughöhe rot
     const clip = svg('clipPath', { id: 'above' });
@@ -668,11 +681,11 @@
       spot.clearLayers();
       cursor.setAttribute('visibility', p ? 'visible' : 'hidden');
       dot.setAttribute('visibility', p ? 'visible' : 'hidden');
-      if (!p) { out.textContent = `Flughöhe ${Math.round(alt)} m AMSL. Zum Ablesen ins Diagramm tippen.`; return; }
+      if (!p) { out.textContent = `Flughöhe ${fmtHeight(alt)} AMSL. Zum Ablesen ins Diagramm tippen.`; return; }
       cursor.setAttribute('x1', x(p.at)); cursor.setAttribute('x2', x(p.at));
       dot.setAttribute('cx', x(p.at)); dot.setAttribute('cy', y(p.elev));
       const gap = Math.round(alt - p.elev);
-      out.textContent = `Bei ${km(p.at)}: Gelände ${Math.round(p.elev)} m, ` + (gap > 0 ? `${gap} m über Grund.` : gap ? `${-gap} m über deiner Flughöhe.` : 'genau auf deiner Flughöhe.');
+      out.textContent = `Bei ${km(p.at)}: Gelände ${fmtHeight(p.elev)}, ` + (gap > 0 ? `${fmtHeight(gap)} über Grund.` : gap ? `${fmtHeight(-gap)} über deiner Flughöhe.` : 'genau auf deiner Flughöhe.');
       L.circleMarker([p.lat, p.lon], { radius: 7, weight: 3, color: '#10212e', fillColor: '#fff', fillOpacity: 1, interactive: false }).addTo(spot);
     };
     const move = e => {
@@ -693,7 +706,7 @@
     if ($('#legs').hidden) return;
     const label = i => i === 0 ? 'S' : route.closed && i === all.length - 1 ? 'S' : String(i);
     const rows = fc.parts.map((l, i) => {
-      const t = Math.round(Logic.tailwind(l.course, wind));
+      const t = speedNum(Logic.tailwind(l.course, wind));
       const time = x => x.gs == null ? el('span', { class: 'tag c2' }, 'zu stark') : dur(l.dist / 1000 / x.gs);
       return el('tr', {},
         el('td', {}, `${label(i)} → ${label(i + 1)}`), el('td', {}, km(l.dist)), el('td', {}, Math.round(l.course) % 360 + '°'),
@@ -702,7 +715,7 @@
     });
     $('#leg-table').replaceChildren(el('table', {},
       el('tr', {}, ['Abschnitt', 'Länge', 'Kurs', 'Wind', 'Langsam', 'Schnell'].map(t => el('th', {}, t))), rows),
-      el('p', { class: 'sub', style: 'margin:0 0 12px' }, nilWind ? 'Nullwind: Zeiten aus Länge und Eigengeschwindigkeit.' : 'Wind: + Rückenwind, − Gegenwind in km/h. Seitenwind ist in der Zeit mit eingerechnet.'
+      el('p', { class: 'sub', style: 'margin:0 0 12px' }, nilWind ? 'Nullwind: Zeiten aus Länge und Eigengeschwindigkeit.' : `Wind: + Rückenwind, − Gegenwind in ${speedUnit()}. Seitenwind ist in der Zeit mit eingerechnet.`
         + ([...fc.parts, ...fo.parts].some(x => x.gs == null) ? ' „zu stark“: Gegen diesen Wind kommst du auf dem Abschnitt nicht an.' : '')));
   }
 
@@ -739,8 +752,8 @@
     if (terrain && base != null) {
       const worst = terrain.reduce((a, b) => b.elev > a.elev ? b : a);
       const gap = Math.round(base + height - worst.elev), where = all.length > 1 ? ` bei ${km(worst.at)}` : '';
-      if (gap <= 0) add('bad', `Das Gelände erreicht deine Flughöhe: ${Math.round(worst.elev)} m AMSL${where}.`);
-      else clearance = `Kleinster Abstand zum Gelände: ${gap} m${where} (Gelände ${Math.round(worst.elev)} m AMSL).`;
+      if (gap <= 0) add('bad', `Das Gelände erreicht deine Flughöhe: ${fmtHeight(worst.elev)} AMSL${where}.`);
+      else clearance = `Kleinster Abstand zum Gelände: ${fmtHeight(gap)}${where} (Gelände ${fmtHeight(worst.elev)} AMSL).`;
     }
     $('#clearance').textContent = !useTerrain && route.start ? 'Gelände entlang der Route nicht geprüft (in den Einstellungen ausgeschaltet).' : glue(clearance);
     if (profile && base != null && Logic.windUnsure(profile, base + height)) add('warn', 'Wind in dieser Höhe unsicher: Die Mitte des Routengebiets liegt höher als deine Flughöhe.');
@@ -786,24 +799,26 @@
   function weatherWarnings(add, wind, profile, base) {
     const w = wing(), own = w ? w.limits : Logic.LIMITS;
     const check = (v, key, text) => {
-      const level = Logic.windLevel(Math.round(v), own[key]);
-      if (level) add(level === 2 ? 'bad' : 'warn', `${text} (deine Grenze: ${num(own[key][level - 1], 0)} km/h).`);
+      // verglichen wird so, wie die Werte angezeigt werden
+      const bounds = own[key].map(oneDigit);
+      const level = Logic.windLevel(speedNum(v), bounds);
+      if (level) add(level === 2 ? 'bad' : 'warn', `${text} (deine Grenze: ${bounds[level - 1].toLocaleString('de-DE')} ${speedUnit()}).`);
     };
     const g = startSurface(profile);
     if (g) {
       const where = g.atStart ? 'am Startplatz' : 'am Boden';
-      if (g.wind) check(g.wind.speed, 'ground', `Bodenwind ${where} ${Math.round(g.wind.speed)} km/h`);
-      if (g.gust != null) check(g.gust, 'gust', `Böen ${where} bis ${Math.round(g.gust)} km/h`);
-      if (g.gust != null && g.wind) check(g.gust - g.wind.speed, 'spread', `Böig ${where}: Böen ${Math.round(g.gust - g.wind.speed)} km/h über dem Wind`);
-      if (g.atStart && profile && profile.gust != null && profile.gust > (g.gust || 0) + 5) check(profile.gust, 'gust', `Böen im Routengebiet bis ${Math.round(profile.gust)} km/h`);
+      if (g.wind) check(g.wind.speed, 'ground', `Bodenwind ${where} ${fmtSpeed(g.wind.speed)}`);
+      if (g.gust != null) check(g.gust, 'gust', `Böen ${where} bis ${fmtSpeed(g.gust)}`);
+      if (g.gust != null && g.wind) check(g.gust - g.wind.speed, 'spread', `Böig ${where}: Böen ${fmtSpeed(g.gust - g.wind.speed)} über dem Wind`);
+      if (g.atStart && profile && profile.gust != null && profile.gust > (g.gust || 0) + 5) check(profile.gust, 'gust', `Böen im Routengebiet bis ${fmtSpeed(profile.gust)}`);
     }
     if (wind && base != null) {
       const top = Logic.maxWind(profile, base, base + height);
-      check(top.speed, 'alt', `Höhenwind bis ${height} m: ${Math.round(top.speed)} km/h`);
+      check(top.speed, 'alt', `Höhenwind bis ${fmtHeight(height)}: ${fmtSpeed(top.speed)}`);
     }
     const sh = profile && Logic.shear(profile, limits);
-    if (sh) add('warn', sh.from != null ? `Scherwind: Der Wind dreht bis ${sh.z} m über Grund von ${dirName(sh.from)} auf ${dirName(sh.to)}.`
-      : `Scherwind: am Boden ${Math.round(sh.ground)} km/h, in ${sh.z} m über Grund schon ${Math.round(sh.speed)} km/h.`);
+    if (sh) add('warn', sh.from != null ? `Scherwind: Der Wind dreht bis ${fmtHeight(sh.z)} über Grund von ${dirName(sh.from)} auf ${dirName(sh.to)}.`
+      : `Scherwind: am Boden ${fmtSpeed(sh.ground)}, in ${fmtHeight(sh.z)} über Grund schon ${fmtSpeed(sh.speed)}.`);
     const thermal = wx && wx.thermal ? Logic.thermalAt(wx.thermal, departure()) : null;
     const level = thermal ? Logic.thermLevel(thermal.w, limits.therm) : 0;
     if (level) add(level === 2 ? 'bad' : 'warn', `Thermik etwa ${num(thermal.w)} m/s (deine Grenze: ${num(limits.therm[level - 1])} m/s).`);
@@ -832,11 +847,11 @@
     const r = Logic.compareHeights({ pts: all, profile, startElev: base, airspeed: w.closed, thermal, therm: limits.therm, floor });
     const has = all.length > 1;
     const card = (title, row, info) => el('div', { class: 'card opt' },
-      el('div', {}, el('small', {}, title), el('b', {}, `${Math.round(row.amsl)} m AMSL`), el('small', {}, `${row.agl} m über Start, ${info}`)),
+      el('div', {}, el('small', {}, title), el('b', {}, `${fmtHeight(row.amsl)} AMSL`), el('small', {}, `${fmtHeight(row.agl)} über Start, ${info}`)),
       el('button', { class: 'btn small', disabled: row.agl === height, onclick: () => setHeight(row.agl) }, row.agl === height ? 'Gewählt' : 'Übernehmen'));
-    const windText = x => `Wind ${Math.round(x.wind.speed)} km/h ${dirName(x.wind.dir)}`;
+    const windText = x => `Wind ${fmtSpeed(x.wind.speed)} ${dirName(x.wind.dir)}`;
     if (top == null) box.append(el('p', { class: 'note warn' }, 'Keine Höhenvorschläge, solange das Gelände nicht geprüft ist.'));
-    else if (r.rows.every(x => x.low)) box.append(el('p', { class: 'note bad' }, `Bis 1000 m über Start gibt es keine Höhe mit ${SUGGEST} m Abstand zum Gelände (höchster Punkt ${Math.round(top)} m AMSL). Deshalb kein Vorschlag.`));
+    else if (r.rows.every(x => x.low)) box.append(el('p', { class: 'note bad' }, `Bis ${fmtHeight(1000)} über Start gibt es keine Höhe mit ${fmtHeight(SUGGEST)} Abstand zum Gelände (höchster Punkt ${fmtHeight(top)} AMSL). Deshalb kein Vorschlag.`));
     else if (has ? !r.fastest : thermal && !r.calmest) box.append(el('p', { class: 'note warn' }, has ? 'Kein Höhenvorschlag: Mit Trimmer langsam ist die Route in keiner dieser Höhen fliegbar, oder der Wind dort ist unsicher.' : 'Keine Höhe lässt sich vorschlagen: Der Wind dort ist unsicher.'));
     // Ohne Thermikdaten wäre jedes "ruhig" geraten
     if (!thermal) box.append(el('p', { class: 'note warn' }, 'Thermik nicht verfügbar: kein Vorschlag „Ruhigste Luft“. ',
@@ -844,23 +859,23 @@
     if (top != null && has && r.fastest) box.append(card('Kürzeste Flugzeit (Trimmer langsam)', r.fastest, `${dur(r.fastest.hours)}, ${windText(r.fastest)}`));
     if (top != null && thermal && r.calmest) box.append(card('Ruhigste Luft (Beta, Schätzung)', r.calmest, `${CALM[r.calmest.calm]}, ${windText(r.calmest)}` + (has ? `, ${dur(r.calmest.hours)}` : '')));
     box.append(el('p', { class: 'sub aside' },
-      thermal && thermal.w > 0.5 ? `Thermik bis etwa ${Math.round(thermal.top)} m AMSL (GFS). ` : '',
-      top == null ? '' : useTerrain ? `Vorschläge ab ${Math.ceil(floor)} m AMSL (${SUGGEST} m über dem höchsten Gelände der Route). `
-        : `Vorschläge ab ${SUGGEST} m über dem Abflugort. Das Gelände entlang der Route ist nicht berücksichtigt. `,
+      thermal && thermal.w > 0.5 ? `Thermik bis etwa ${fmtHeight(thermal.top)} AMSL (GFS). ` : '',
+      top == null ? '' : useTerrain ? `Vorschläge ab ${Math.ceil(floor * heightFactor())} ${heightUnit()} AMSL (${fmtHeight(SUGGEST)} über dem höchsten Gelände der Route). `
+        : `Vorschläge ab ${fmtHeight(SUGGEST)} über dem Abflugort. Das Gelände entlang der Route ist nicht berücksichtigt. `,
       '„Ruhig“ ist eine Faustformel aus Windstärke, Windscherung, Bodenböen und Thermik.'));
 
     table.append(el('table', {},
       el('tr', {}, ['Über Start', 'AMSL', 'Wind', has ? 'Dauer' : null, 'Luft'].filter(Boolean).map(t => el('th', {}, t))),
       r.rows.slice().reverse().map(x => el('tr', { 'data-h': String(x.agl), class: [x.agl === height && 'sel', (x.low || x.unsure) && 'low'].filter(Boolean).join(' ') || null, tabindex: '0', onclick: () => setHeight(x.agl), onkeydown: e => { if (e.key === 'Enter') setHeight(x.agl); } },
-        el('td', {}, x.agl + ' m'), el('td', {}, Math.round(x.amsl) + ' m'),
-        el('td', {}, `${Math.round(x.wind.speed)} ${dirName(x.wind.dir)} `, arrow(x.wind.dir)),
+        el('td', {}, fmtHeight(x.agl)), el('td', {}, fmtHeight(x.amsl)),
+        el('td', {}, `${speedNum(x.wind.speed)} ${dirName(x.wind.dir)} `, arrow(x.wind.dir)),
         has ? el('td', {}, dur(x.hours)) : null,
         el('td', {}, x.low ? el('span', { class: 'tag c2' }, 'zu tief') : x.unsure ? el('span', { class: 'tag c1' }, 'unsicher') : !thermal && x.calm === 0 ? '–' : calmTag(x.calm))))));
   }
 
   function fillWings() {
     const s = $('#wing');
-    s.replaceChildren(...wings.map(w => el('option', { value: w.id }, `${w.name} (${w.closed}/${w.open} km/h)`)));
+    s.replaceChildren(...wings.map(w => el('option', { value: w.id }, `${w.name} (${speedNum(w.closed)}/${fmtSpeed(w.open)})`)));
     if (wing()) s.value = wing().id;
   }
 
@@ -927,8 +942,8 @@
     // Beschriftung immer in zwei Zeilen, damit die Felder nebeneinander auf gleicher Höhe stehen
     const n = (label, value, required) => field(Array.isArray(label) ? el('span', {}, label[0], el('br'), label[1]) : label, { type: 'number', step: 'any', min: '0.1', inputmode: 'decimal', value: dec(value), required });
     const [ln, name] = field('Name', { class: 'text', value: w.name, required: true, maxlength: '40' });
-    const [lc, closed] = n(['km/h,', 'Trimmer langsam'], w.closed, true);
-    const [lo, open] = n(['km/h,', 'Trimmer schnell'], w.open, true);
+    const [lc, closed] = n([speedUnit() + ',', 'Trimmer langsam'], speedText(w.closed), true);
+    const [lo, open] = n([speedUnit() + ',', 'Trimmer schnell'], speedText(w.open), true);
     const [lb, burn] = n(['Liter pro Stunde,', 'Trimmer langsam'], w.burn, true);
     const [lbo, burnOpen] = n(['Liter pro Stunde,', 'Trimmer schnell'], w.burnOpen, false);
     const [lt, tank] = n('Tankvolumen in Liter', w.tank, true);
@@ -937,20 +952,22 @@
     open.addEventListener('input', check);
     check();
     const bounds = WIND_LIMITS.map(([key, label]) => ({ key, label, inputs: ['grün bis', 'gelb bis'].map((head, i) =>
-      el('input', { class: 'text', type: 'number', min: '0.1', step: 'any', inputmode: 'decimal', value: String(w.limits[key][i]), required: true, 'aria-label': `${label}: ${head}` })) }));
+      el('input', { class: 'text', type: 'number', min: '0.1', step: 'any', inputmode: 'decimal', value: speedText(w.limits[key][i]), required: true, 'aria-label': `${label}: ${head}` })) }));
     for (const { inputs: [green, yellow] } of bounds) {
       const order = () => yellow.setCustomValidity(+yellow.value < +green.value ? '„gelb bis“ darf nicht kleiner sein als „grün bis“.' : '');
       green.addEventListener('input', order);
       yellow.addEventListener('input', order);
       order();
     }
-    const standard = () => bounds.forEach(b => b.inputs.forEach((x, i) => { x.value = Logic.LIMITS[b.key][i]; x.setCustomValidity(''); }));
+    // exakter Wert hinter jedem Feld, in km/h
+    const exact = Object.fromEntries(bounds.map(b => [b.key, w.limits[b.key].slice()]));
+    const standard = () => bounds.forEach(b => b.inputs.forEach((x, i) => { exact[b.key][i] = Logic.LIMITS[b.key][i]; x.value = speedText(exact[b.key][i]); x.setCustomValidity(''); }));
     openDialog(isNew ? 'Neuer Motorschirm' : 'Motorschirm',
       el('form', {
         onsubmit: e => {
           e.preventDefault();
-          Object.assign(w, { name: name.value.trim() || 'Schirm', closed: +closed.value, open: +open.value, burn: +burn.value, burnOpen: burnOpen.value ? +burnOpen.value : null, tank: +tank.value,
-            limits: Object.fromEntries(bounds.map(b => [b.key, b.inputs.map(x => +x.value)])) });
+          Object.assign(w, { name: name.value.trim() || 'Schirm', closed: speedValue(closed.value, w.closed), open: speedValue(open.value, w.open), burn: +burn.value, burnOpen: burnOpen.value ? +burnOpen.value : null, tank: +tank.value,
+            limits: Object.fromEntries(bounds.map(b => [b.key, b.inputs.map((x, i) => speedValue(x.value, exact[b.key][i]))])) });
           if (isNew) { wings.push(w); wingId = w.id; store.set('wingId', wingId); }
           saveWings();
           settings();
@@ -959,7 +976,7 @@
         el('p', { class: 'sub', style: 'margin:0 0 10px' }, 'Bleibt der Verbrauch für Trimmer schnell leer, gilt der für langsam.'),
         el('h3', {}, 'Windgrenzen'),
         el('p', { class: 'sub', style: 'margin:0' }, 'Gelbe und rote Hinweise richten sich nach diesen Werten. Böigkeit ist Böen minus Wind.'),
-        el('div', { class: 'limits', style: 'margin:0 0 8px' }, limitHead('Wind in km/h', 'grün bis', 'gelb bis'), bounds.flatMap(b => [el('span', {}, b.label), ...b.inputs])),
+        el('div', { class: 'limits', style: 'margin:0 0 8px' }, limitHead('Wind in ' + speedUnit(), 'grün bis', 'gelb bis'), bounds.flatMap(b => [el('span', {}, b.label), ...b.inputs])),
         el('div', { class: 'buttons' }, el('button', { class: 'btn small', type: 'button', onclick: standard }, 'Standard-Windgrenzen')),
         el('div', { class: 'buttons' },
           el('button', { class: 'btn primary', type: 'submit' }, 'Speichern'),
@@ -977,12 +994,12 @@
   // Eingabefelder für die Warngrenzen, die für alle Schirme gelten; gespeichert wird nur eine sinnvolle Eingabe
   function limitFields() {
     const box = el('div', { class: 'limits' }), status = el('p', { class: 'sub', role: 'status' });
-    const input = (value, label, apply) => el('input', { class: 'text', type: 'number', min: '0', step: 'any', inputmode: 'decimal', value: String(value), 'aria-label': label,
+    const input = (value, label, apply, show = String, read = t => +t) => el('input', { class: 'text', type: 'number', min: '0', step: 'any', inputmode: 'decimal', value: show(value), 'aria-label': label,
       onchange: e => {
-        const v = e.target.value === '' ? NaN : +e.target.value;
+        const v = e.target.value === '' ? NaN : read(e.target.value, value);
         const next = v > 0 && apply(v);
         if (!next) {
-          e.target.value = String(value);
+          e.target.value = show(value);
           status.textContent = 'Nicht übernommen: Bitte eine Zahl über 0. Der rechte Wert darf nicht kleiner sein als der linke.';
           return;
         }
@@ -997,11 +1014,11 @@
       values[i] = v;
       return values[0] <= values[1] && { ...limits, [key]: values };
     }))];
-    const single = (key, label) => [el('span', {}, label), input(limits[key], label, v => ({ ...limits, [key]: v })), el('span', {})];
+    const single = (key, label, ...unit) => [el('span', {}, label), input(limits[key], label, v => ({ ...limits, [key]: v }), ...unit), el('span', {})];
     box.append(
       ...limitHead('Thermik in m/s', 'gelb ab', 'rot ab'), ...pair('therm', 'Steigen', ['gelb ab', 'rot ab']),
       ...limitHead('Scherwind', 'warnen ab', ''),
-      ...single('shear150', 'Zunahme bis 150 m, km/h'), ...single('shear300', 'Zunahme bis 300 m, km/h'), ...single('turn', 'Drehung, Grad'));
+      ...single('shear150', `Zunahme bis ${fmtHeight(150)}, ${speedUnit()}`, speedText, speedValue), ...single('shear300', `Zunahme bis ${fmtHeight(300)}, ${speedUnit()}`, speedText, speedValue), ...single('turn', 'Drehung, Grad'));
     return [el('p', { class: 'sub' }, 'Thermik und Scherwind gelten für alle Schirme. Die Windgrenzen stellst du je Schirm unter „Motorschirme“ → „Ändern“ ein.'), box, status,
       el('div', { class: 'buttons' }, el('button', { class: 'btn small', onclick: () => { limits = { ...Logic.LIMITS }; store.set('limits', {}); render(); settings(); } }, 'Standardwerte'))];
   }
@@ -1052,9 +1069,15 @@
             }
           }, 'Aktuellen Standort merken')),
         locStatus),
+      section('Einheiten',
+        el('div', { class: 'seg mode units', role: 'group', 'aria-label': 'Einheiten' }, [['metric', 'km/h, m'], ['aviation', 'kn, ft']].map(([id, label]) =>
+          el('button', {
+            type: 'button', 'aria-pressed': String((id === 'aviation') === aviation),
+            onclick: () => { aviation = id === 'aviation'; store.set('units', id); map.closePopup(); fillWings(); render(); settings(); }
+          }, label)))),
       section('Motorschirme',
         el('div', { class: 'list' }, wings.map(w => el('div', { class: 'item' },
-          el('span', {}, w.name, el('small', {}, `${w.closed} / ${w.open} km/h · ${num(w.burn)}${w.burnOpen ? ' / ' + num(w.burnOpen) : ''} L/h · Tank ${num(w.tank)} L`)),
+          el('span', {}, w.name, el('small', {}, `${speedNum(w.closed)} / ${fmtSpeed(w.open)} · ${num(w.burn)}${w.burnOpen ? ' / ' + num(w.burnOpen) : ''} L/h · Tank ${num(w.tank)} L`)),
           el('button', { class: 'btn small', onclick: () => wingForm(w) }, 'Ändern')))),
         el('div', { class: 'buttons' }, el('button', { class: 'btn small', onclick: () => wingForm() }, '+ Motorschirm')),
         lr),
@@ -1171,7 +1194,7 @@
         }
       }, ln, el('div', { class: 'buttons' }, el('button', { class: 'btn primary', type: 'submit' }, 'Speichern')), status),
       routes.length ? el('div', { class: 'list' }, routes.map(r => el('div', { class: 'item' },
-        el('span', {}, r.name, el('small', {}, km(Logic.totalDistance(Logic.routePoints(r.route.start, r.route.points, r.route.closed))) + ` · ${r.height} m`)),
+        el('span', {}, r.name, el('small', {}, km(Logic.totalDistance(Logic.routePoints(r.route.start, r.route.points, r.route.closed))) + ` · ${fmtHeight(r.height)}`)),
         el('button', {
           class: 'btn small', onclick: () => {
             closeDialog();
