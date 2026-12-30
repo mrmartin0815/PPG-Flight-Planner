@@ -112,8 +112,23 @@
     drawFavs();
   }
 
+  // Ort in die Mitte des sichtbaren Kartenteils rücken (neben Seitenleiste bzw. über dem unteren Bereich)
+  function centerOn(p, zoom) {
+    const wide = innerWidth >= 820;
+    const left = wide ? $('#sheet').offsetWidth : 0, bottom = wide ? 0 : $('#sheet').offsetHeight;
+    const top = $('#top').getBoundingClientRect().bottom;
+    const at = map.project([p.lat, p.lon], zoom).subtract([left / 2, (top - bottom) / 2]);
+    // ohne Animation: ein gleich folgendes Popup würde sie sonst abbrechen
+    map.setView(map.unproject(at, zoom), zoom, { animate: false });
+  }
+
+  function setSheet(open) {
+    $('#sheet').classList.toggle('open', open);
+    $('#summary').setAttribute('aria-expanded', open);
+  }
+
   // Popup zu einem Flugplatz, Favoriten oder Suchtreffer
-  function showPlace(p) {
+  function showPlace(p, autoPan = true) {
     const fav = isFav(p);
     const act = (label, fn) => el('button', { class: 'btn', onclick: () => { map.closePopup(); fn(); } }, label);
     const box = el('div', { class: 'pop' },
@@ -123,7 +138,7 @@
         act('Als Startplatz', () => setStart(p)),
         route.start && act('Zur Route hinzufügen', () => addPoint(p)),
         fav ? act('Aus Favoriten entfernen', () => removeFav(p)) : act('★ Als Favorit merken', () => addFav(p))));
-    L.popup({ offset: [0, -4], autoPanPaddingTopLeft: [10, 120], autoPanPaddingBottomRight: [10, 200] }).setLatLng([p.lat, p.lon]).setContent(box).openOn(map);
+    L.popup({ offset: [0, -4], autoPan, autoPanPaddingTopLeft: [10, 120], autoPanPaddingBottomRight: [10, 200] }).setLatLng([p.lat, p.lon]).setContent(box).openOn(map);
   }
 
   // ---------- Route ändern ----------
@@ -469,8 +484,9 @@
       box.hidden = true;
       $('#q').value = '';
       $('#q').blur();
-      map.setView([p.lat, p.lon], Math.max(map.getZoom(), 12));
-      showPlace(p);
+      setSheet(false);
+      centerOn(p, Math.max(map.getZoom(), 12));
+      showPlace(p, false);
     })));
     if (!list.length && text.trim().length > 1) box.append(el('div', { class: 'item' }, fields.length ? 'Kein Platz gefunden' : 'Flugplatzliste wird geladen …'));
     box.hidden = !box.children.length;
@@ -567,7 +583,7 @@
             if (!navigator.geolocation) { locStatus.textContent = 'Dieses Gerät liefert keinen Standort.'; return; }
             locStatus.textContent = 'Standort wird gesucht …';
             navigator.geolocation.getCurrentPosition(
-              pos => nameDialog('', n => { const p = { lat: pos.coords.latitude, lon: pos.coords.longitude }; addFav(p, n); map.setView([p.lat, p.lon], 13); }),
+              pos => nameDialog('', n => { const p = { lat: pos.coords.latitude, lon: pos.coords.longitude }; addFav(p, n); setSheet(false); centerOn(p, 13); }),
               () => { locStatus.textContent = 'Standort nicht verfügbar. Erlaube der App den Zugriff auf den Standort.'; },
               { enableHighAccuracy: true, timeout: 20000 });
           }
@@ -672,10 +688,7 @@
   $('#q').addEventListener('input', showResults);
   $('#q').addEventListener('focus', showResults);
   $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { const first = $('#results button'); if (first) first.click(); } });
-  $('#summary').addEventListener('click', () => {
-    const open = $('#sheet').classList.toggle('open');
-    $('#summary').setAttribute('aria-expanded', open);
-  });
+  $('#summary').addEventListener('click', () => setSheet(!$('#sheet').classList.contains('open')));
   $('#btn-close').addEventListener('click', () => { map.closePopup(); edit(() => { route.closed = !route.closed; }); });
   $('#btn-undo').addEventListener('click', undo);
   $('#btn-export').addEventListener('click', exportDialog);
