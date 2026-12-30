@@ -12,7 +12,7 @@
 
   // Wettermodelle zur Wahl. Alle liefern Bodenwind, Böen und Höhenwind (geprüft am 30.12.2026).
   const MODELS = {
-    icon_seamless: { name: 'DWD ICON', note: 'Empfohlen. Um Deutschland fein aufgelöst, etwa 7 Tage.' },
+    icon_seamless: { name: 'DWD ICON (D2, EU, Global)', note: 'Empfohlen. In Mitteleuropa fein aufgelöst, etwa 7 Tage. Mehr dazu auf der Infoseite.' },
     ecmwf_ifs025: { name: 'ECMWF IFS', note: 'Europäisches Globalmodell, gröber und mit weniger Höhenstufen, 7 Tage.' },
     meteofrance_seamless: { name: 'Météo-France AROME/ARPEGE', note: 'Fein um Frankreich, reicht nur etwa 4 Tage.' },
     gfs_seamless: { name: 'NOAA GFS', note: 'US-Globalmodell, in Europa gröber, 7 Tage.' },
