@@ -52,6 +52,8 @@ h3{font-size:16px;margin:18px 0 6px}
 .fuel>i{display:block}
 #k-note{grid-column:1/-1;justify-self:center;background:var(--y);color:var(--yi);border-radius:8px;padding:1px 10px;font-size:12px;font-weight:700}
 tr.low td{color:var(--sub)}
+.seg.mode{align-self:stretch;margin-bottom:10px;box-shadow:0 1px 3px #0001}
+.seg.mode button{flex:1;min-height:42px}
 .limits{display:grid;grid-template-columns:minmax(0,1fr) 76px 76px;gap:6px 8px;align-items:center;font-size:14px}
 .limits small{color:var(--sub);font-size:12px;margin-top:8px}
 .limits .text{margin:0;height:42px;text-align:right}

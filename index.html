@@ -89,7 +89,12 @@
       <p id="profile-read" class="sub" aria-live="polite"></p>
     </div>
 
-    <div class="when">
+    <div class="seg mode" id="weather-mode" role="group" aria-label="Rechnen mit Wetter oder Nullwind">
+      <button data-mode="weather" aria-pressed="true">Mit Wetter</button>
+      <button data-mode="nil" aria-pressed="false">Nullwind</button>
+    </div>
+
+    <div class="when" id="departure">
       <label class="field">Abflugtag<select id="day"></select></label>
       <label class="field">Abflugzeit<input id="time" type="time"><select id="time-list" aria-label="Abflugzeit"></select></label>
       <button id="btn-now" class="btn">Jetzt</button>
@@ -103,7 +108,7 @@
     </div>
 
     <details id="legs">
-      <summary>Abschnitte mit Gegen- und Rückenwind</summary>
+      <summary id="legs-title">Abschnitte mit Gegen- und Rückenwind</summary>
       <div id="leg-table"></div>
     </details>
 
@@ -155,6 +160,7 @@
       <li><b>Strich statt Zeit:</b> Bei diesem Wind ist die Route so nicht fliegbar.</li>
       <li><b>„Wind unsicher“:</b> Der Boden in der Mitte des Gebiets liegt höher als deine Flughöhe.</li>
       <li>Fehlen Winddaten, rechnet die App ohne Wind und weist darauf hin.</li>
+      <li><b>Nullwind</b> (Umschalter beim Abflug): rechnet ganz ohne Wetter und Datum. Strecke, Zeiten, Benzin und Gelände bleiben, alle Wetterhinweise entfallen. Beim nächsten Start der App ist wieder „Mit Wetter“ gewählt.</li>
       <li>Planen kannst du bis fünf Tage voraus. Je später der Flug, desto unsicherer die Vorhersage.</li>
     </ul>
   </details>

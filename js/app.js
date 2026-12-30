@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.27'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.28'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -26,6 +26,7 @@
   let wingId = store.get('wingId', wings[0] && wings[0].id);
   let reserveMin = store.get('reserve', 30);
   let limits = { ...Logic.LIMITS, ...store.get('limits', {}) };
+  let nilWind = false; // Nullwind: ohne Wetterdaten rechnen; beim Start immer aus
   let types = store.get('types', ['L', 'M', 'S', 'G']);
   let favs = store.get('favs', []);
   let routes = store.get('routes', []);
@@ -438,7 +439,7 @@
     resetGround();
     if (!all.length) { wx = null; wxState = 'idle'; wxKey = ''; startWx = null; startKey = ''; return; }
     const c = Logic.center(all), key = model + ',' + c.lat.toFixed(2) + ',' + c.lon.toFixed(2);
-    if (key !== wxKey || wxState === 'error' || (wx && !wx.thermal) || Date.now() - wxAt > 30 * 60e3) {
+    if (!nilWind && (key !== wxKey || wxState === 'error' || (wx && !wx.thermal) || Date.now() - wxAt > 30 * 60e3)) {
       wxKey = key;
       wxState = 'loading';
       wx = null;
@@ -452,16 +453,16 @@
     }
     const here = model + ',' + all[0].lat.toFixed(3) + ',' + all[0].lon.toFixed(3);
     if (here !== startKey) { startKey = here; startWx = null; }
-    const atStart = Data.surface(all[0], model);
-    atStart.then(f => { if (here === startKey) { startWx = f; render(); } }, () => { });
+    const atStart = nilWind ? null : Data.surface(all[0], model);
+    if (atStart) atStart.then(f => { if (here === startKey) { startWx = f; render(); } }, () => { });
     try {
-      if (useTerrain) {
-        // Alle 50 m ein Punkt: Die Kacheln kosten je Punkt nichts
-        const samples = Logic.samplePath(all, 6000, 50);
+      if (useTerrain || nilWind) {
+        // Alle 50 m ein Punkt: Die Kacheln kosten je Punkt nichts. Ohne Gelände nur der Startplatz.
+        const samples = useTerrain ? Logic.samplePath(all, 6000, 50) : [];
         const hs = await Data.elevations([all[0], ...samples]);
         if (seq !== routeSeq) return;
         startElev = hs[0];
-        terrain = samples.map((s, i) => ({ ...s, elev: hs[i + 1] }));
+        terrain = useTerrain ? samples.map((s, i) => ({ ...s, elev: hs[i + 1] })) : null;
       } else {
         // Nur der Abflugort: Open-Meteo liefert seine Höhe mit dem Bodenwind gleich mit
         const f = await atStart;
@@ -490,7 +491,7 @@
   function render() {
     const all = pts(), w = wing(), has = all.length > 1;
     const base = startElev;
-    const profile = wx ? Logic.profileAt(wx.wind, departure()) : null;
+    const profile = wx && !nilWind ? Logic.profileAt(wx.wind, departure()) : null;
     const wind = profile && base != null ? Logic.windAt(profile, base + height) : null;
     const fc = has && w ? Logic.flight(all, w.closed, wind) : null;
     const fo = has && w ? Logic.flight(all, w.open, wind) : null;
@@ -511,11 +512,16 @@
     }
     $('#k-fuel-same').hidden = !(fuelO && !w.burnOpen);
     // Ohne Wind gerechnete Werte dürfen nicht wie eine Vorhersage aussehen
-    const note = !has || !w ? ''
+    const note = nilWind ? 'Nullwind: ohne Wetterdaten gerechnet'
+      : !has || !w ? ''
       : !wind ? (wxState === 'loading' || wxState === 'idle' || groundState === 'loading' ? 'Lädt: Zeiten und Benzin noch ohne Wind' : 'Zeiten und Benzin ohne Wind gerechnet')
         : Logic.windUnsure(profile, base + height) ? 'Wind in dieser Höhe unsicher' : '';
     $('#k-note').textContent = note;
     $('#k-note').hidden = !note;
+    for (const id of ['#departure', '#sun', '#wind-now', '#nowind']) $(id).hidden = nilWind;
+    $('#wind-card').hidden = nilWind && !(fuelC || fuelO);
+    $('#legs-title').textContent = nilWind ? 'Abschnitte' : 'Abschnitte mit Gegen- und Rückenwind';
+    document.querySelectorAll('#weather-mode button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.mode === 'nil') === nilWind));
     $('#k-closed').classList.toggle('warn', !!fc && fc.hours == null);
     $('#k-open').classList.toggle('warn', !!fo && fo.hours == null);
 
@@ -672,7 +678,7 @@
     });
     $('#leg-table').replaceChildren(el('table', {},
       el('tr', {}, ['Abschnitt', 'Länge', 'Kurs', 'Wind', 'Langsam', 'Schnell'].map(t => el('th', {}, t))), rows),
-      el('p', { class: 'sub', style: 'margin:0 0 12px' }, 'Wind: + Rückenwind, − Gegenwind in km/h. Seitenwind ist in der Zeit mit eingerechnet.'));
+      el('p', { class: 'sub', style: 'margin:0 0 12px' }, nilWind ? 'Nullwind: Zeiten aus Länge und Eigengeschwindigkeit.' : 'Wind: + Rückenwind, − Gegenwind in km/h. Seitenwind ist in der Zeit mit eingerechnet.'));
   }
 
   function renderNoWind(all, w) {
@@ -711,12 +717,12 @@
     }
     $('#clearance').textContent = !useTerrain && route.start ? 'Gelände entlang der Route nicht geprüft (in den Einstellungen ausgeschaltet).' : clearance;
     if (profile && base != null && Logic.windUnsure(profile, base + height)) add('warn', 'Wind in dieser Höhe unsicher: Die Mitte des Routengebiets liegt höher als deine Flughöhe.');
-    if (route.start) {
+    if (route.start && !nilWind) {
       const s = sunAtStart(), dep = departure(), end = landing(all, fc, fo, w);
       if (s.dawn != null && (dep < s.dawn || end > s.dusk)) add('bad', `Nacht: ${dep < s.dawn ? 'Abflug vor der Morgendämmerung' : `Landung etwa ${clock(end)}, nach der Abenddämmerung (${clock(s.dusk)})`}.`);
       else if (s.rise != null && (dep < s.rise || end > s.set)) add('warn', dep < s.rise ? `Abflug vor Sonnenaufgang (${clock(s.rise)}).` : `Landung etwa ${clock(end)}, nach Sonnenuntergang (${clock(s.set)}).`);
     }
-    weatherWarnings(add, wind, profile, base);
+    if (!nilWind) weatherWarnings(add, wind, profile, base);
     $('#warnings').replaceChildren(...list);
   }
 
@@ -1169,6 +1175,12 @@
   $('#btn-export').addEventListener('click', exportDialog);
   $('#btn-routes').addEventListener('click', routesDialog);
   $('#btn-clear').addEventListener('click', () => { map.closePopup(); clearRoute(); });
+  $('#weather-mode').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b || (b.dataset.mode === 'nil') === nilWind) return;
+    nilWind = b.dataset.mode === 'nil';
+    update();
+  });
   $('#wing').addEventListener('change', e => { wingId = e.target.value; store.set('wingId', wingId); render(); });
   $('#height').addEventListener('input', e => setHeight(+e.target.value));
   const timeChanged = () => { keepFuture(); render(); };
