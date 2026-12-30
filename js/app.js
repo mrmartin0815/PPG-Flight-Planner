@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.59'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.60'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -87,7 +87,7 @@
   const DIR = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'];
   const dirName = d => DIR[Math.round(d / 45) % 8];
   // Pfeil zeigt, wohin der Wind weht
-  const arrow = d => el('span', { class: 'arrow', style: `transform:rotate(${Math.round(d)}deg)`, 'aria-hidden': 'true' }, '↓');
+  const arrow = d => el('span', { class: 'arrow', style: `transform:rotate(${Math.round(d)}deg)` }, lineIcon('M12 4v16M6 14l6 6 6-6'));
 
   // ---------- Karte ----------
   // Ganz neu auf diesem Gerät (nichts gespeichert, Hinweis noch nie bestätigt): später nach dem Startort fragen.
@@ -249,7 +249,7 @@
       el('div', {},
         act('Als Startplatz', () => setStart(p)),
         route.start && act('Zur Route hinzufügen', () => addPoint(p)),
-        fav ? act('Aus Favoriten entfernen', () => removeFav(p)) : act('★ Als Favorit merken', () => addFav(p))));
+        fav ? act('Aus Favoriten entfernen', () => removeFav(p)) : act([lineIcon(STAR, 'star'), 'Als Favorit merken'], () => addFav(p))));
     L.popup({ offset: [0, -4], autoPan, autoPanPaddingTopLeft: [10, 120], autoPanPaddingBottomRight: [10, 200] }).setLatLng([p.lat, p.lon]).setContent(box).openOn(map);
   }
 
@@ -372,7 +372,7 @@
       el('small', {}, startElev != null ? `${fmtHeight(startElev)} über Meer` : 'Zum Verschieben ziehen'),
       el('div', {},
         route.points.length > 0 && !route.closed && act('Zurück zum Start', () => edit(() => { route.closed = true; })),
-        isFav(p) ? act('Aus Favoriten entfernen', () => removeFav(p)) : act('★ Als Favorit merken', () => nameDialog(p.name || '', n => addFav(p, n))),
+        isFav(p) ? act('Aus Favoriten entfernen', () => removeFav(p)) : act([lineIcon(STAR, 'star'), 'Als Favorit merken'], () => nameDialog(p.name || '', n => addFav(p, n))),
         act('Route löschen', clearRoute)));
     L.popup({ offset: [0, -14] }).setLatLng([p.lat, p.lon]).setContent(box).openOn(map);
   }
@@ -543,6 +543,7 @@
       : !route.start ? 'Startplatz antippen oder oben suchen'
         : !route.points.length && !rangeOn ? 'Jetzt Wegpunkte antippen' : '';
 
+    $('#summary').classList.toggle('empty', !has);
     $('#k-dist').textContent = has ? km(Logic.totalDistance(all)) : '–';
     $('#k-closed').textContent = fc ? dur(fc.hours) : '–';
     $('#k-open').textContent = fo ? dur(fo.hours) : '–';
@@ -561,7 +562,7 @@
         : Logic.windUnsure(profile, base + height) ? 'Wind in dieser Höhe unsicher' : '';
     $('#k-note').textContent = note;
     $('#k-note').hidden = !note;
-    for (const id of ['#departure', '#sun', '#wind-now', '#nowind']) $(id).hidden = nilWind;
+    for (const id of ['#departure', '#sun', '#wind-now']) $(id).hidden = nilWind;
     $('#wind-card').hidden = nilWind && !(fuelC || fuelO);
     $('#wind-title').textContent = nilWind ? 'Benzin' : 'Wind und Benzin';
     // Zugeklappte Kacheln sagen in der Überschrift, was gewählt ist
@@ -569,12 +570,15 @@
     $('#height-info').textContent = `${fmtHeight(height)} über Start`;
     const day = $('#day').selectedOptions[0];
     $('#when-info').textContent = nilWind ? 'Nullwind' : day ? `${day.textContent}, ${clock(departure())}` : '';
-    $('#legs-title').textContent = nilWind ? 'Abschnitte' : 'Abschnitte mit Gegen- und Rückenwind';
+    $('#wind-info').textContent = nilWind ? '' : wind ? `${fmtSpeed(wind.speed)} aus ${dirName(wind.dir)} in Flughöhe` : wxState === 'error' ? 'Keine Winddaten' : '';
+    $('#legs-info').textContent = nilWind ? 'Länge, Kurs und Zeit' : 'Gegen- und Rückenwind, Zeit';
+    $('#heights-info').textContent = `Wind und Flugzeit bis ${fmtHeight(1000)} über Start`;
     document.querySelectorAll('#weather-mode button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.mode === 'nil') === nilWind));
     $('#k-closed').classList.toggle('warn', !!fc && fc.hours == null);
     $('#k-open').classList.toggle('warn', !!fo && fo.hours == null);
 
     $('#height').value = height;
+    $('#height').style.setProperty('--fill', (height - 100) / 9 + '%');
     $('#height-v').textContent = fmtHeight(height) + (base != null ? ` = ${fmtHeight(base + height)} AMSL` : '');
     $('#profile-unit').textContent = `Gelände (${heightUnit()} AMSL)`;
     $('#btn-close').disabled = !route.points.length;
@@ -587,8 +591,7 @@
 
     renderWind(all, wind, profile);
     renderLegs(all, fc, fo, wind);
-    renderNoWind(all, w);
-    renderFuel(fuelC, fuelO);
+    renderFuel(all, w, fuelC, fuelO);
     renderSun(all, fc, fo, w);
     renderProfile(all, base);
     renderWarnings(all, fc, fo, fuelC, fuelO, wind, profile, base);
@@ -648,13 +651,15 @@
     const box = $('#wind-now');
     box.replaceChildren();
     const retry = () => el('button', { class: 'btn small', onclick: () => { wxKey = ''; startKey = ''; loadEnvironment(); render(); } }, 'Erneut versuchen');
-    if (!all.length) { box.append('Setze zuerst einen Startplatz.'); return; }
-    if (wxState === 'loading' || wxState === 'idle') box.append('Winddaten werden geladen …');
-    else if (wxState === 'error') box.append(`Keine Winddaten: ${wxError} Die Zeiten gelten ohne Wind. `, retry());
-    else if (!profile) box.append(`${Data.MODELS[model].name} hat für diesen Zeitpunkt keine Vorhersage. Die Zeiten gelten ohne Wind.`);
+    const plain = text => box.append(el('div', { class: 'sub' }, text)), warn = (...content) => box.append(el('div', { class: 'note warn' }, ...content));
+    if (!all.length) { plain('Setze zuerst einen Startplatz.'); return; }
+    if (wxState === 'loading' || wxState === 'idle') plain('Winddaten werden geladen …');
+    else if (wxState === 'error') warn(`Keine Winddaten: ${wxError} Die Zeiten gelten ohne Wind.`, retry());
+    else if (!profile) warn(`${Data.MODELS[model].name} hat für diesen Zeitpunkt keine Vorhersage. Die Zeiten gelten ohne Wind.`);
     else if (wind) {
       box.append(el('b', {}, `Wind in ${fmtHeight(height)}: ${fmtSpeed(wind.speed)} aus ${dirName(wind.dir)} (${Math.round(wind.dir)}°) `), arrow(wind.dir));
-    } else box.append(groundState === 'loading' ? 'Gelände wird geladen …' : 'Ohne Höhe des Startplatzes gibt es keinen Wind für deine Flughöhe. Die Zeiten gelten ohne Wind.');
+    } else if (groundState === 'loading') plain('Gelände wird geladen …');
+    else warn('Ohne Höhe des Startplatzes gibt es keinen Wind für deine Flughöhe. Die Zeiten gelten ohne Wind.');
     const ground = startSurface(profile);
     if (ground && ground.wind) box.append(el('div', { class: 'sub' }, `Boden ${ground.atStart ? 'am Startplatz' : 'im Routengebiet'}: ${fmtSpeed(ground.wind.speed)} aus ${dirName(ground.wind.dir)}` + (ground.gust != null ? `, Böen ${fmtSpeed(ground.gust)}` : '')));
     if (profile) box.append(el('div', { class: 'sub' }, `${Data.MODELS[model].name} über `, el('a', { href: 'https://open-meteo.com/', target: '_blank', rel: 'noopener' }, 'Open-Meteo'), ' zur Abflugzeit. Höhenwind für die Mitte des Routengebiets.'));
@@ -779,19 +784,26 @@
     });
     $('#leg-table').replaceChildren(el('table', {},
       el('tr', {}, ['Abschnitt', 'Länge', 'Kurs', 'Wind', 'Langsam', 'Schnell'].map(t => el('th', {}, t))), rows),
-      el('p', { class: 'sub', style: 'margin:0 0 12px' }, nilWind ? 'Nullwind: Zeiten aus Länge und Eigengeschwindigkeit.' : `Wind: + Rückenwind, − Gegenwind in ${speedUnit()}. Seitenwind ist in der Zeit mit eingerechnet.`
+      el('p', { class: 'sub' }, nilWind ? 'Nullwind: Zeiten aus Länge und Eigengeschwindigkeit.' : `Wind: + Rückenwind, − Gegenwind in ${speedUnit()}. Seitenwind ist in der Zeit mit eingerechnet.`
         + ([...fc.parts, ...fo.parts].some(x => x.gs == null) ? ' „zu stark“: Gegen diesen Wind kommst du auf dem Abschnitt nicht an.' : '')));
   }
 
-  function renderNoWind(all, w) {
-    $('#nowind').textContent = glue(all.length > 1 && w
-      ? `Ohne Wind: ${dur(Logic.flight(all, w.closed, null).hours)} (Trimmer langsam), ${dur(Logic.flight(all, w.open, null).hours)} (schnell)` : '');
-  }
-
-  function renderFuel(c, o) {
-    const line = f => f ? `${num(f.used)} L + ${num(f.reserve)} L Reserve = ${num(f.need)} L` : '–';
-    $('#fuel-detail').textContent = glue(c || o ? `Benzin Trimmer langsam: ${line(c)}. Schnell: ${line(o)}.`
-      + (c && c.tank && o ? ` Tank ${num(c.tank)} L reicht ${dur(c.endurance)} (Trimmer langsam), ${dur(o.endurance)} (schnell).` : '') : '');
+  // Zeiten ohne Wind und Benzin, je Trimmerstellung eine Spalte
+  function renderFuel(all, w, c, o) {
+    const box = $('#fuel-detail'), rows = [];
+    const row = (label, ...values) => rows.push(el('tr', {}, el('td', {}, label), values.map(v => el('td', {}, v))));
+    if (all.length > 1 && w) {
+      const liters = key => [c, o].map(f => f ? `${num(f[key])} L` : '–');
+      if (!nilWind) row('Flugzeit ohne Wind', dur(Logic.flight(all, w.closed, null).hours), dur(Logic.flight(all, w.open, null).hours));
+      if (c || o) {
+        row('Verbrauch', ...liters('used'));
+        row('Reserve', ...liters('reserve'));
+        row('Zusammen', ...liters('need'));
+        rows[rows.length - 1].className = 'sum';
+        if (c && c.tank && o) row(`Tank ${num(c.tank)} L reicht`, dur(c.endurance), dur(o.endurance));
+      }
+    }
+    box.replaceChildren(...(rows.length ? [el('table', {}, el('tr', {}, el('th', {}, ''), el('th', {}, 'Trimmer langsam'), el('th', {}, 'Trimmer schnell')), rows)] : []));
   }
 
   function renderWarnings(all, fc, fo, fuelC, fuelO, wind, profile, base) {
@@ -832,6 +844,7 @@
     // Die Farbe der Anzahl richtet sich nach der schwersten Meldung
     badge.className = 'tag ' + (list.some(n => n.classList.contains('bad')) ? 'c2' : 'c1');
     badge.textContent = count;
+    $('#warn-info').textContent = '';
     if (!route.start) { $('#warnings').replaceChildren(...list); $('#warn-box').hidden = !list.length; return; }
     const open = unchecked(all, w, wind, profile, base);
     // „Keine Warnungen“ in Grün nur, wenn wirklich alles geprüft wurde
@@ -840,6 +853,7 @@
     if (open.length) list.push(el('p', { class: 'sub' }, `Nicht geprüft: ${open.join('; ')}.`));
     $('#warnings').replaceChildren(...list);
     $('#warn-box').hidden = false;
+    $('#warn-info').textContent = count ? '' : open.length ? 'Nicht alles geprüft' : 'Keine Warnungen';
   }
 
   // Was die Warnungen gerade nicht abdecken, jeweils mit dem Grund
@@ -934,10 +948,10 @@
       el('button', { class: 'btn small', onclick: () => { loadEnvironment(); render(); } }, 'Erneut versuchen')));
     if (top != null && has && r.fastest) box.append(card('Kürzeste Flugzeit (Trimmer langsam)', r.fastest, `${dur(r.fastest.hours)}, ${windText(r.fastest)}`));
     if (top != null && thermal && r.calmest) box.append(card('Ruhigste Luft (Beta, Schätzung)', r.calmest, `${CALM[r.calmest.calm]}, ${windText(r.calmest)}` + (has ? `, ${dur(r.calmest.hours)}` : '')));
-    box.append(el('p', { class: 'sub aside' },
+    box.append(el('p', { class: 'sub' },
       thermal && thermal.w > 0.5 ? `Thermik bis etwa ${fmtHeight(thermal.top)} AMSL (GFS). ` : '',
       top == null ? '' : useTerrain ? `Vorschläge ab ${Math.ceil(floor * heightFactor())} ${heightUnit()} AMSL (${fmtHeight(SUGGEST)} über dem höchsten Gelände der Route). `
-        : `Vorschläge ab ${fmtHeight(SUGGEST)} über dem Abflugort. Das Gelände entlang der Route ist nicht berücksichtigt. `,
+        : `Vorschläge ab ${fmtHeight(SUGGEST)} über dem Startplatz. Das Gelände entlang der Route ist nicht berücksichtigt. `,
       '„Ruhig“ ist eine Faustformel aus Windstärke, Windscherung, Bodenböen und Thermik.'));
 
     table.append(el('table', {},
@@ -947,8 +961,8 @@
         el('td', {}, `${speedNum(x.wind.speed)} ${dirName(x.wind.dir)} `, arrow(x.wind.dir)),
         has ? el('td', {}, dur(x.hours)) : null,
         el('td', {}, x.unsure ? el('span', { class: 'tag c1' }, 'unsicher') : !thermal && x.calm === 0 ? '–' : calmTag(x.calm))))),
-      el('p', { class: 'sub', style: 'margin:0 0 12px' }, '„Ruhig“, „mäßig“ und „unruhig“ sind eine Schätzung aus Windstärke, Windänderung mit der Höhe, Böen am Boden und Thermik.'
-        + (r.rows.some(x => x.low) ? ` „Nah am Gelände“: weniger als ${fmtHeight(SUGGEST)} über ${useTerrain ? 'dem höchsten Gelände der Route' : 'dem Abflugort'}. „Gelände erreicht“: Das Gelände reicht bis in diese Höhe. Beide Höhen schlägt die App nicht vor.` : '')));
+      el('p', { class: 'sub' }, '„Ruhig“, „mäßig“ und „unruhig“ sind eine Schätzung aus Windstärke, Windänderung mit der Höhe, Böen am Boden und Thermik.'
+        + (r.rows.some(x => x.low) ? ` „Nah am Gelände“: weniger als ${fmtHeight(SUGGEST)} über ${useTerrain ? 'dem höchsten Gelände der Route' : 'dem Startplatz'}. „Gelände erreicht“: Das Gelände reicht bis in diese Höhe. Beide Höhen schlägt die App nicht vor.` : '')));
   }
 
   function fillWings() {
@@ -961,7 +975,8 @@
   function placeRow(p, detail, onPick) {
     return el('button', { role: 'option', onclick: () => onPick(p) }, isFav(p) ? lineIcon(STAR, 'star') : lineIcon(PLACE), el('span', {}, p.title || p.name, el('small', {}, detail)));
   }
-  const fieldDetail = f => [f[0], f[7], f[6], TYPES[f[4]]].filter(Boolean).join(' · ');
+  const KIND = { L: 'Großer Flughafen', M: 'Mittlerer Flughafen', S: 'Kleiner Flugplatz', G: 'Graspiste', H: 'Heliport', O: 'Sonstiger Platz' };
+  const fieldDetail = f => [f[0], f[7], f[6], KIND[f[4]]].filter(Boolean).join(' · ');
   function matches(text) {
     const c = Logic.parseCoords(text);
     if (c) return [{ p: { ...c, title: `${c.lat.toFixed(5)}, ${c.lon.toFixed(5)}` }, detail: 'Koordinaten' }];
@@ -989,6 +1004,7 @@
   const dlg = $('#dlg');
   function openDialog(title, ...content) {
     dlg.classList.remove('page');
+    $('#dlg-back').hidden = true;
     $('#dlg-title').textContent = title;
     $('#dlg-body').replaceChildren(...content.flat().filter(Boolean));
     if (!dlg.open) dlg.showModal();
@@ -998,13 +1014,19 @@
   // Texte hinter den Links unten in den Einstellungen (Vorlagen in index.html)
   const INFO_PAGES = [['info-safe', 'Ist die App sicher?'], ['info-privacy', 'Datenschutz'], ['info-sources', 'Quellen und Lizenzen'], ['info-new', 'Was ist neu?']];
   function textPage(id, title) {
-    openDialog(title, el('button', { type: 'button', class: 'btn small', onclick: () => settings() }, 'Zurück zu den Einstellungen'), $('#' + id).content.cloneNode(true));
+    openDialog(title, el('div', { class: 'card info' }, $('#' + id).content.cloneNode(true)));
+    $('#dlg-back').hidden = false;
     dlg.classList.add('page');
     $('#dlg-body').scrollTop = 0;
   }
 
   function infoDialog() {
-    openDialog('Über die App', $('#info-page').content.cloneNode(true), el('p', { class: 'sub' }, `PPG Flugplaner, Version ${VERSION}`));
+    const page = $('#info-page').content.cloneNode(true);
+    for (const box of page.querySelectorAll('details')) {
+      const head = box.querySelector('summary');
+      head.replaceChildren(tileIcon(box.dataset.icon), el('span', {}, head.textContent));
+    }
+    openDialog('Über die App', page, el('p', { class: 'sub' }, `PPG Flugplaner, Version ${VERSION}`));
     dlg.classList.add('page');
     $('#dlg-body').scrollTop = 0;
   }
@@ -1028,10 +1050,10 @@
     // Beschriftung immer in zwei Zeilen, damit die Felder nebeneinander auf gleicher Höhe stehen
     const n = (label, value, required) => field(Array.isArray(label) ? el('span', {}, label[0], el('br'), label[1]) : label, { type: 'number', step: 'any', min: '0.1', inputmode: 'decimal', value: dec(value), required });
     const [ln, name] = field('Name', { class: 'text', value: w.name, required: true, maxlength: '40' });
-    const [lc, closed] = n([speedUnit() + ',', 'Trimmer langsam'], speedText(w.closed), true);
-    const [lo, open] = n([speedUnit() + ',', 'Trimmer schnell'], speedText(w.open), true);
-    const [lb, burn] = n(['Liter pro Stunde,', 'Trimmer langsam'], w.burn, true);
-    const [lbo, burnOpen] = n(['Liter pro Stunde,', 'Trimmer schnell'], w.burnOpen, false);
+    const [lc, closed] = n(['Trimmer langsam', 'in ' + speedUnit()], speedText(w.closed), true);
+    const [lo, open] = n(['Trimmer schnell', 'in ' + speedUnit()], speedText(w.open), true);
+    const [lb, burn] = n(['Trimmer langsam', 'in Liter pro Stunde'], w.burn, true);
+    const [lbo, burnOpen] = n(['Trimmer schnell', 'in Liter pro Stunde'], w.burnOpen, false);
     const [lt, tank] = n('Tankvolumen in Liter', w.tank, true);
     const check = () => open.setCustomValidity(+open.value < +closed.value ? 'Trimmer schnell darf nicht langsamer sein als Trimmer langsam.' : '');
     closed.addEventListener('input', check);
@@ -1058,17 +1080,18 @@
           saveWings();
           settings();
         }
-      }, ln, el('div', { class: 'two' }, lc, lo, lb, lbo),
+      }, ln, el('h3', {}, 'Geschwindigkeit'), el('div', { class: 'two' }, lc, lo),
+        el('h3', {}, 'Benzin'), el('div', { class: 'two' }, lb, lbo),
         el('p', { class: 'sub', style: 'margin:0 0 10px' }, 'Bleibt der Verbrauch für Trimmer schnell leer, gilt der für langsam.'),
         el('div', { class: 'two' }, lt),
         el('h3', {}, 'Windgrenzen'),
         el('p', { class: 'sub', style: 'margin:0' }, 'Gelbe und rote Hinweise richten sich nach diesen Werten. Böigkeit ist Böen minus Wind.'),
         el('div', { class: 'limits', style: 'margin:0 0 8px' }, limitHead('Wind in ' + speedUnit(), 'grün bis', 'gelb bis'), bounds.flatMap(b => [el('span', {}, b.label), ...b.inputs])),
         el('div', { class: 'buttons' }, el('button', { class: 'btn small', type: 'button', onclick: standard }, 'Standard-Windgrenzen')),
-        el('div', { class: 'buttons' },
+        el('div', { class: 'buttons final' },
           el('button', { class: 'btn primary', type: 'submit' }, 'Speichern'),
           el('button', { class: 'btn', type: 'button', onclick: settings }, 'Abbrechen'),
-          !isNew && wings.length > 1 && el('button', { class: 'btn', type: 'button', onclick: () => { wings = wings.filter(x => x !== w); wingId = wings[0].id; store.set('wingId', wingId); saveWings(); settings(); } }, 'Löschen'))));
+          !isNew && wings.length > 1 && el('button', { class: 'btn danger', type: 'button', onclick: () => { wings = wings.filter(x => x !== w); wingId = wings[0].id; store.set('wingId', wingId); saveWings(); settings(); } }, 'Löschen'))));
   }
   function saveWings() {
     store.set('wings', wings);
@@ -1121,10 +1144,10 @@
     search.addEventListener('input', () => {
       found.replaceChildren(...Logic.searchFields(fields, search.value, 5, types).map(f => el('div', { class: 'item' },
         el('span', {}, f[1], el('small', {}, fieldDetail(f))),
-        el('button', { class: 'btn small', onclick: () => { addFav(fieldPoint(f)); settings(); } }, '★ Merken'))));
+        el('button', { class: 'btn small', onclick: () => { addFav(fieldPoint(f)); settings(); } }, lineIcon(STAR, 'star'), 'Merken'))));
     });
 
-    const [lr, reserve] = field('Sprit-Reserve in Minuten', { class: 'text', type: 'number', min: '0', step: '5', inputmode: 'numeric', value: String(reserveMin) });
+    const [lr, reserve] = field('Benzinreserve in Minuten', { class: 'text', type: 'number', min: '0', step: '5', inputmode: 'numeric', value: String(reserveMin) });
     reserve.addEventListener('change', () => { reserveMin = Math.max(0, +reserve.value || 0); store.set('reserve', reserveMin); render(); });
 
     const locStatus = el('p', { class: 'sub' });
@@ -1148,11 +1171,14 @@
       for (const b of boxes) b.open = open;
       labelFold();
     });
-    const section = (title, ...content) => {
-      const id = 'set ' + title, box = el('details', { class: 'fold' }, el('summary', {}, tileIcon(title), el('span', {}, title)), ...content);
+    // info: was gewählt ist, steht zugeklappt unter der Überschrift
+    const section = (title, info, ...content) => {
+      const line = el('small', { class: 'fold-info' }, info());
+      const id = 'set ' + title, box = el('details', { class: 'fold' }, el('summary', {}, tileIcon(title), el('span', {}, title, line)), ...content);
       box.open = folds[id] !== false;
       box.addEventListener('toggle', () => {
         labelFold();
+        line.textContent = info();
         // frisch gelesen, damit der Stand der Leiste nicht überschrieben wird
         const now = store.get('folds', {});
         now[id] = box.open;
@@ -1163,11 +1189,11 @@
     };
     openDialog('Einstellungen',
       el('div', { class: 'fold-all' }, fold),
-      section('Favoriten',
+      section('Favoriten', () => favs.length ? `${favs.length} gemerkt` : 'Noch keine',
         favList,
         ls, found,
         el('div', { class: 'buttons' },
-          el('button', { class: 'btn', onclick: () => { closeDialog(); tapHandler = p => nameDialog('', n => addFav(p, n)); render(); } }, 'Auf der Karte markieren'),
+          el('button', { class: 'btn', onclick: () => { closeDialog(); setSheet(false); tapHandler = p => nameDialog('', n => addFav(p, n)); render(); } }, 'Auf der Karte markieren'),
           el('button', {
             class: 'btn', onclick: () => {
               if (!navigator.geolocation) { locStatus.textContent = 'Dieses Gerät liefert keinen Standort.'; return; }
@@ -1179,28 +1205,28 @@
             }
           }, 'Aktuellen Standort merken')),
         locStatus),
-      section('Einheiten',
+      section('Einheiten', () => `${speedUnit()}, ${heightUnit()}`,
         el('div', { class: 'seg mode units', role: 'group', 'aria-label': 'Einheiten' }, [['metric', 'km/h, m'], ['aviation', 'kn, ft']].map(([id, label]) =>
           el('button', {
             type: 'button', 'aria-pressed': String((id === 'aviation') === aviation),
             onclick: () => { aviation = id === 'aviation'; store.set('units', id); map.closePopup(); fillWings(); render(); settings(); }
           }, label)))),
-      section('Motorschirme (Schirm + Motor)',
+      section('Motorschirme (Schirm + Motor)', () => wings.map(w => w.name).join(', '),
         el('p', { class: 'sub', style: 'margin:0 0 8px' }, 'Lege für jede Kombination einen eigenen Eintrag an, denn Tempo und Verbrauch hängen von beidem ab.'),
         el('div', { class: 'list' }, wings.map(w => el('div', { class: 'item' },
           el('span', {}, w.name, el('small', {}, `${speedNum(w.closed)} / ${fmtSpeed(w.open)} · ${num(w.burn)}${w.burnOpen ? ' / ' + num(w.burnOpen) : ''} L/h · Tank ${num(w.tank)} L`)),
           el('button', { class: 'btn small', onclick: () => wingForm(w) }, 'Ändern')))),
         el('div', { class: 'buttons' }, el('button', { class: 'btn small', onclick: () => wingForm() }, '+ Motorschirm')),
         el('div', { class: 'two' }, lr)),
-      section('Warngrenzen',
+      section('Warngrenzen', () => 'Thermik und Scherwind',
         limitFields()),
-      section('Wettermodell',
+      section('Wettermodell', () => Data.MODELS[model].name,
         el('label', { class: 'field' }, 'Für Wind und Böen', modelSelect),
         modelNote),
-      section('Gelände',
+      section('Gelände', () => useTerrain ? 'Wird entlang der Route geladen' : 'Aus',
         el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: useTerrain, onchange: e => { useTerrain = e.target.checked; store.set('terrain', useTerrain); update(); } }), 'Gelände entlang der Route laden'),
-        el('p', { class: 'sub' }, 'Aus: Es wird nur die Höhe des Abflugorts geladen, von Open-Meteo zusammen mit dem Wind. Höhenprofil, Geländeabstand und Geländewarnung entfallen.')),
-      section('Flugplätze auf der Karte',
+        el('p', { class: 'sub' }, 'Aus: Es wird nur die Höhe des Startplatzes geladen, von Open-Meteo zusammen mit dem Wind. Höhenprofil, Geländeabstand und Geländewarnung entfallen.')),
+      section('Flugplätze auf der Karte', () => `${types.length} von ${Object.keys(TYPES).length} Arten sichtbar`,
         Object.entries(TYPES).map(([k, label]) => el('label', { class: 'check' },
           el('input', { type: 'checkbox', checked: types.includes(k), onchange: e => { types = e.target.checked ? [...types, k] : types.filter(t => t !== k); store.set('types', types); drawFields(); } }), label)),
         el('p', { class: 'sub' }, 'Nicht zu jedem Platz ist der Belag bekannt. Graspisten ohne diese Angabe stehen unter „Kleine Flugplätze“.')));
@@ -1248,7 +1274,7 @@
   function exportDialog() {
     let proposed = exportName();
     const [ln, name] = field('Name der Route', { class: 'text', value: proposed, maxlength: '60' });
-    const status = el('div', { class: 'sub', role: 'status' });
+    const status = el('div', { role: 'status' });
     const file = f => {
       // unveränderter Vorschlag bekommt die Uhrzeit dieses Downloads
       if (!name.value.trim() || name.value === proposed) name.value = proposed = exportName();
@@ -1264,9 +1290,9 @@
         onclick: () => {
           download(file(f));
           // XCTrack öffnet die Datei nicht aus den Downloads heraus, nur über sein eigenes Menü
-          if (f.ext !== 'xctsk') status.replaceChildren(`.${f.ext} heruntergeladen. Öffne die Datei in den Downloads mit deiner Navi-App.`);
-          else status.replaceChildren('.xctsk heruntergeladen. So lädst du sie in XCTrack:',
-            el('ol', {}, ['Navigation', 'Wegpunkte / XC Navigation', 'Menü mit den drei Punkten (⋮)', 'Aufgabe laden von …', 'Importieren aus einer Datei', 'Die Datei in den Downloads wählen'].map(t => el('li', {}, t))));
+          if (f.ext !== 'xctsk') status.replaceChildren(el('div', { class: 'note info' }, `.${f.ext} heruntergeladen. Öffne die Datei in den Downloads mit deiner Navi-App.`));
+          else status.replaceChildren(el('div', { class: 'note info' }, '.xctsk heruntergeladen. So lädst du sie in XCTrack:',
+            el('ol', {}, ['Navigation', 'Wegpunkte / XC Navigation', 'Menü mit den drei Punkten (⋮)', 'Aufgabe laden von …', 'Importieren aus einer Datei', 'Die Datei in den Downloads wählen'].map(t => el('li', {}, t)))));
         }
       }, lineIcon(DOWNLOAD))));
     openDialog('Export', ln, el('div', { class: 'list' }, rows), status,
@@ -1277,7 +1303,7 @@
   const DOWNLOAD = 'M12 4v11M8 11l4 4 4-4M5 19h14';
   const TRASH = 'M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v5M14 11v5';
   // Eigene Symbole vor den Überschriften: in der Leiste nach Kachel, in den Einstellungen nach Titel
-  const WING = 'M3 10c2.500-6 15.500-6 18 0-3-2-15-2-18 0zM4 9.500 12 19.500M20 9.500 12 19.500M9 8.700 12 19.500M15 8.700 12 19.500';
+  const WING = 'M2 10.500C4 3 20 3 22 10.500 17.500 7.800 6.500 7.800 2 10.500zM2.500 10.500l8 8M21.500 10.500l-8 8M12 21.200a1.700 1.700 0 1 0 0-3.400 1.700 1.700 0 0 0 0 3.400z';
   const HILL = 'M3 19l6-10 4 6 2.500-3.500L21 19z';
   const ICONS = {
     'warn-box': 'M12 4 2.8 20h18.4zM12 10.5v4M12 17.2v.01',
@@ -1288,6 +1314,10 @@
     legs: 'M6 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 19h8a3.500 3.500 0 0 0 0-7H8a3.500 3.500 0 0 1 0-7h8',
     suggest: 'M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4',
     heights: 'M4 5h16v14H4zM4 10h16M4 14.500h16M11 5v14',
+    calm: 'M3 8c3-3 6-3 9 0s6 3 9 0M3 14c3-3 6-3 9 0s6 3 9 0M7 19.500h10',
+    limit: 'M4 18a9 9 0 1 1 16 0M12 14l4-5M12 14v.01',
+    fuel: 'M12 3s6.500 6.800 6.500 11.200a6.500 6.500 0 0 1-13 0C5.500 9.800 12 3 12 3z',
+    save: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6',
     'Favoriten': 'M12 3.500l2.600 5.400 5.900.800-4.300 4.100 1.100 5.900-5.300-2.900-5.300 2.900 1.100-5.900L3.500 9.700l5.900-.8z',
     'Einheiten': 'M3 16 16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2',
     'Motorschirme (Schirm + Motor)': WING,
@@ -1371,6 +1401,7 @@
     fitRange();
   });
   $('#dlg-x').addEventListener('click', closeDialog);
+  $('#dlg-back').addEventListener('click', () => settings());
   $('#q').addEventListener('input', showResults);
   $('#q').addEventListener('focus', showResults);
   $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { const first = $('#results button'); if (first) first.click(); } });
@@ -1501,7 +1532,7 @@
     } }, 'Meinen Standort verwenden');
     openDialog('Wo möchtest du starten?',
       problem ? el('p', { class: 'note warn' }, problem) : null,
-      el('div', { class: 'buttons' }, here, el('button', { type: 'button', class: problem ? 'btn primary' : 'btn', onclick: search }, 'Ort suchen')));
+      el('div', { class: 'buttons stack' }, here, el('button', { type: 'button', class: problem ? 'btn primary' : 'btn', onclick: search }, 'Ort suchen')));
   }
   function greet() {
     if (!store.get('welcome', false)) return;
@@ -1520,7 +1551,7 @@
   }
 
   // ---------- Start ----------
-  $('#version').textContent = `Version ${VERSION} ↻`;
+  $('#version').append(`Version ${VERSION}`, lineIcon('M20 11.5a8 8 0 1 1-2.400-5.700L20 8M20 3.500V8h-4.500'));
   $('#version').addEventListener('click', () => location.reload());
   setLayer(store.get('layer', 'map'));
   fillWings();

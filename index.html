@@ -89,7 +89,7 @@
   <div id="body">
     <div class="fold-all"><button id="btn-fold" type="button">Alle zuklappen</button></div>
     <details class="fold" id="warn-box" open hidden>
-      <summary><span>Warnungen <span class="tag" id="warn-count" hidden></span></span></summary>
+      <summary><span>Warnungen <span class="tag" id="warn-count" hidden></span> <small class="fold-info" id="warn-info"></small></span></summary>
       <div id="warnings"></div>
     </details>
 
@@ -117,7 +117,7 @@
     <details class="fold" id="profile" open>
       <summary><span>Flughöhe und Höhenprofil <small class="fold-info" id="height-info"></small></span></summary>
     <div class="field">
-      <div class="row"><label for="height">Geplante Flughöhe über Start</label><b id="height-v"></b></div>
+      <div class="row"><label for="height">Flughöhe über Start</label><b id="height-v"></b></div>
       <input id="height" type="range" min="100" max="1000" step="50">
       <p id="clearance" class="sub"></p>
     </div>
@@ -129,24 +129,23 @@
     </details>
 
     <details class="fold" id="wind-card" open>
-      <summary><span id="wind-title">Wind und Benzin</span></summary>
-      <div id="wind-now">Setze zuerst einen Startplatz.</div>
-      <div id="nowind" class="sub"></div>
-      <div id="fuel-detail" class="sub"></div>
+      <summary><span><span id="wind-title">Wind und Benzin</span> <small class="fold-info" id="wind-info"></small></span></summary>
+      <div id="wind-now"></div>
+      <div id="fuel-detail"></div>
     </details>
 
-    <details id="legs">
-      <summary><span id="legs-title">Abschnitte mit Gegen- und Rückenwind</span></summary>
+    <details class="fold" id="legs">
+      <summary><span>Abschnitte <small class="fold-info" id="legs-info"></small></span></summary>
       <div id="leg-table"></div>
     </details>
 
     <details class="fold" id="suggest" open hidden>
-      <summary><span>Höhenvorschläge</span></summary>
+      <summary><span>Höhenvorschläge <small class="fold-info">Kürzeste Flugzeit und ruhigste Luft</small></span></summary>
       <div id="optimum"></div>
     </details>
 
-    <details id="heights">
-      <summary><span>Alle Höhen vergleichen</span></summary>
+    <details class="fold" id="heights">
+      <summary><span>Alle Höhen vergleichen <small class="fold-info" id="heights-info"></small></span></summary>
       <div id="height-table"></div>
     </details>
 
@@ -163,14 +162,15 @@
 
 <dialog id="dlg" aria-labelledby="dlg-title">
   <div class="dlg-head">
-    <h2 id="dlg-title"></h2>
+    <button id="dlg-back" class="round" aria-label="Zurück zu den Einstellungen" title="Zurück zu den Einstellungen" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.500 5-7 7 7 7"/></svg></button>
+    <h2 id="dlg-title" tabindex="-1" autofocus></h2>
     <button id="dlg-x" class="round" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
   <div id="dlg-body"></div>
 </dialog>
 
 <dialog id="consent" aria-labelledby="consent-title">
-  <div class="dlg-head"><h2 id="consent-title">Du trägst die Verantwortung</h2></div>
+  <div class="dlg-head"><h2 id="consent-title" tabindex="-1" autofocus>Du trägst die Verantwortung</h2></div>
   <div class="consent-body">
     <p>Diese App ist nur eine <b>Planungshilfe</b>, alle Angaben sind ohne Gewähr. Du entscheidest als Pilot, ob und wie du fliegst.</p>
     <p>Prüfe vor jedem Flug selbst:</p>
@@ -179,7 +179,7 @@
       <li>Lufträume, NOTAM und Hindernisse,</li>
       <li>das Wetter.</li>
     </ul>
-    <div class="buttons"><button id="consent-ok" class="btn primary" autofocus>Verstanden und einverstanden</button></div>
+    <div class="buttons"><button id="consent-ok" class="btn primary">Verstanden und einverstanden</button></div>
   </div>
 </dialog>
 
@@ -188,7 +188,7 @@
     <p><b>Du entscheidest als Pilot und trägst die Verantwortung.</b> Die App ist nur eine Planungshilfe, alle Angaben sind ohne Gewähr. Regeln sind je Land verschieden, die App prüft sie nicht.</p>
     <p><b>Das zeigt die App nicht</b>, prüfe es vor jedem Flug selbst: Lufträume, NOTAM, Hindernisse (Masten, Windräder, Leitungen), Regen, Gewitter und Sicht.</p>
   </div>
-  <details class="info" open>
+  <details class="info" data-icon="legs" open>
     <summary>So planst du eine Route</summary>
     <ul>
       <li><b>Startplatz:</b> oben suchen (Flugplatz, ICAO-Kennung oder Koordinaten) oder auf die Karte tippen. Flugplätze erscheinen beim Heranzoomen.</li>
@@ -199,7 +199,7 @@
       <li><b>Runde Knöpfe:</b> Der Rahmen zeigt die ganze Route, das Fadenkreuz deinen Standort. Tippe den blauen Punkt an, um dort zu starten. Die gestrichelte Ellipse zeigt die Reichweite.</li>
     </ul>
   </details>
-  <details class="info">
+  <details class="info" data-icon="wind-card">
     <summary>Flugzeit und Wind</summary>
     <ul>
       <li>Die App berechnet für jeden Abschnitt Gegen-, Rücken- und Seitenwind. Grundlage sind die Geschwindigkeiten deines Motorschirms für <b>Trimmer langsam</b> und <b>Trimmer schnell</b>.</li>
@@ -213,7 +213,7 @@
       <li>Planen kannst du bis fünf Tage voraus. Je später der Flug, desto unsicherer die Vorhersage.</li>
     </ul>
   </details>
-  <details class="info">
+  <details class="info" data-icon="Wettermodell">
     <summary>Wettermodelle</summary>
     <p><b>Tipp:</b> Für Flüge heute und morgen bei DWD ICON bleiben und mit Météo-France vergleichen. Liegen beide weit auseinander, ist die Vorhersage unsicher.</p>
     <ul>
@@ -225,7 +225,7 @@
     </ul>
     <p>Das Modell wählst du in den Einstellungen. Die Thermik kommt immer von NOAA GFS. Mehr dazu in der <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Dokumentation von Open-Meteo</a>.</p>
   </details>
-  <details class="info">
+  <details class="info" data-icon="limit">
     <summary>Abruflimit beim Wetterdienst</summary>
     <ul>
       <li>Open-Meteo liefert die Winddaten kostenlos, aber mit <a href="https://open-meteo.com/en/pricing" target="_blank" rel="noopener">Obergrenze</a>: 600 Abrufe je Minute, 5.000 je Stunde und 10.000 je Tag. Eine Vorhersage zählt als mehrere Abrufe.</li>
@@ -234,7 +234,7 @@
       <li><b>Was hilft:</b> warten oder am Handy vom WLAN auf Mobilfunk wechseln.</li>
     </ul>
   </details>
-  <details class="info">
+  <details class="info" data-icon="profile">
     <summary>Flughöhe und Gelände</summary>
     <ul>
       <li>Du stellst die Höhe <b>über dem Startplatz</b> ein. Auf der ganzen Route bleibt die Höhe über dem Meer (AMSL) gleich, der Abstand zum Boden ändert sich also mit dem Gelände.</li>
@@ -245,7 +245,7 @@
       <li>Schaltest du das Gelände in den Einstellungen ab, entfallen Profil und Geländewarnung. Vorschläge beginnen dann 100 m über dem Startplatz, egal wie hoch das Gelände unterwegs ist.</li>
     </ul>
   </details>
-  <details class="info">
+  <details class="info" data-icon="calm">
     <summary>„Ruhigste Luft“ (Beta)</summary>
     <p><b>Nur eine Schätzung, noch nicht unter realen Bedingungen überprüft. Verlass dich nicht darauf.</b></p>
     <ul>
@@ -254,7 +254,7 @@
       <li><b>Nicht erkannt</b> werden Turbulenzen durch Gelände (Lee, Rotoren), einzelne Thermikblasen, Schauer und Gewitter.</li>
     </ul>
   </details>
-  <details class="info">
+  <details class="info" data-icon="fuel">
     <summary>Benzin</summary>
     <ul>
       <li>Verbrauch = Liter pro Stunde × Flugzeit. Dazu kommt die Reserve aus den Einstellungen (anfangs 30 Minuten).</li>
@@ -264,7 +264,7 @@
       <li><b>Nicht eingerechnet:</b> Warmlaufen, Start und Steigflug.</li>
     </ul>
   </details>
-  <details class="info">
+  <details class="info" data-icon="warn-box">
     <summary>Wann die App warnt</summary>
     <p>Die Grenzen stellst du in den <b>Einstellungen</b> selbst ein: Wind je Motorschirm, Thermik und Scherwind unter <b>Warngrenzen</b> für alle. Alles gilt zur Abflugzeit. Diese Seite nennt km/h und m, auch wenn du in den Einstellungen auf kn und ft umgestellt hast.</p>
     <ul>
@@ -278,7 +278,7 @@
     </ul>
     <p>Die Zahlen sind die Standardwerte, keine Freigabe. Keine Warnung heißt nicht, dass der Flug sicher ist.</p>
   </details>
-  <details class="info">
+  <details class="info" data-icon="save">
     <summary>Speichern und Export</summary>
     <ul>
       <li>Routen, Motorschirme, Favoriten und Einstellungen liegen <b>nur in diesem Browser</b>. Löschst du die Browserdaten, sind sie weg. Wichtige Routen deshalb exportieren.</li>
@@ -322,8 +322,9 @@
   <p class="sub">Geländedaten im Einzelnen: Europa: erstellt mit Daten und Informationen von Copernicus, finanziert von der Europäischen Union (EU-DEM). Österreich: © offene Daten Österreichs, Digitales Geländemodell (DGM). Norwegen: © Kartverket. Großbritannien: © Environment Agency copyright and/or database right 2015. All rights reserved. Nördlich von 60°: ArcticDEM, erstellt aus Bildern von DigitalGlobe, Inc., gefördert durch die National Science Foundation (1043681, 1559691, 1542736). Weitere: SRTM und GMTED2010 mit Dank an den U.S. Geological Survey, ETOPO1 von der U.S. National Oceanic and Atmospheric Administration.</p>
 </template>
 
-<template id="info-new" data-version="1.59">
+<template id="info-new" data-version="1.60">
   <ul>
+    <li><b>Aufgeräumt:</b> einheitliche Gestaltung, Benzin und Zeiten als Tabelle, größerer Höhenregler.</li>
     <li><b>Unten in den Einstellungen:</b> Ist die App sicher?, Datenschutz, Quellen und Lizenzen, Was ist neu? und Neu laden.</li>
     <li><b>Übersicht:</b> Alle Bereiche lassen sich auf- und zuklappen und haben ein Symbol, auch in den Einstellungen.</li>
     <li><b>Reichweite:</b> Ein Knopf auf der Karte zeigt, wie weit du vom Startplatz kommst.</li>
