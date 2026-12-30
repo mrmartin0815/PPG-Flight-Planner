@@ -131,154 +131,118 @@
 </dialog>
 
 <template id="info-page">
-  <p class="note warn">Nur eine Planungshilfe, alle Angaben ohne Gewähr. Wetter, Lufträume, Hindernisse, NOTAM und Mindestflughöhen prüfst du vor jedem Flug selbst.</p>
+  <div class="note warn">
+    <p><b>Du entscheidest als Pilot und trägst die Verantwortung.</b> Die App ist nur eine Planungshilfe, alle Angaben sind ohne Gewähr. Regeln sind je Land verschieden, die App prüft sie nicht.</p>
+    <p><b>Das zeigt die App nicht</b>, prüfe es vor jedem Flug selbst: Lufträume, NOTAM, Hindernisse (Masten, Windräder, Leitungen), Regen, Gewitter und Sicht.</p>
+  </div>
   <details class="info" open>
     <summary>So planst du eine Route</summary>
-    <h3>Startplatz</h3>
     <ul>
-      <li>Oben nach Flugplatz, ICAO-Kennung oder Koordinaten suchen, oder direkt auf die Karte tippen.</li>
-      <li>Flugplätze erscheinen als Punkte, sobald du nah genug heranzoomst. Welche Arten, stellst du in den Einstellungen ein. Die findest du unten, wenn du die Leiste hochziehst.</li>
-      <li>Favoriten merkst du dir im Fenster eines Platzes oder in den Einstellungen.</li>
-      <li>Der Knopf mit dem Rahmen zeigt die ganze Route.</li>
-      <li>Der Knopf mit dem Fadenkreuz zentriert die Karte auf deinen Standort. Den blauen Punkt antippen, um dort zu starten.</li>
-    </ul>
-    <h3>Wegpunkte</h3>
-    <ul>
-      <li>Auf die Karte tippen setzt den nächsten Punkt.</li>
-      <li>„+“ oder die Linie antippen fügt einen Punkt dazwischen ein.</li>
-      <li>Punkte und Startplatz verschiebst du durch Ziehen. Antippen öffnet „Löschen“.</li>
-      <li>Am PC: Strg+Z macht rückgängig, Entf löscht den angetippten Punkt.</li>
-    </ul>
-    <h3>Leiste unten</h3>
-    <ul>
-      <li><b>Zum Start</b> schließt die Route zum Startplatz und öffnet sie wieder.</li>
-      <li>Die Leiste ziehst du mit dem Finger hoch und runter.</li>
+      <li><b>Startplatz:</b> oben suchen (Flugplatz, ICAO-Kennung oder Koordinaten) oder auf die Karte tippen. Flugplätze erscheinen beim Heranzoomen.</li>
+      <li><b>Wegpunkte:</b> auf die Karte tippen. Die Linie oder „+“ antippen fügt einen Punkt dazwischen ein.</li>
+      <li><b>Ändern:</b> Punkte ziehen, zum Löschen antippen. Am PC gehen auch Strg+Z und Entf.</li>
+      <li><b>Zum Start</b> ergänzt den Rückweg zum Startplatz oder entfernt ihn wieder.</li>
+      <li><b>Abflug, Flughöhe und Einstellungen</b> findest du am Handy, wenn du die untere Leiste hochziehst.</li>
+      <li><b>Runde Knöpfe:</b> Der Rahmen zeigt die ganze Route, das Fadenkreuz deinen Standort. Tippe den blauen Punkt an, um dort zu starten.</li>
     </ul>
   </details>
   <details class="info">
     <summary>Flugzeit und Wind</summary>
     <ul>
-      <li>Der Höhenwind gilt für die <b>Mitte des Routengebiets</b> zur gewählten Abflugzeit, Bodenwind und Böen für den <b>Startplatz</b>.</li>
-      <li>Liegt deine Flughöhe unter dem Boden in der Mitte des Gebiets, steht dort „Wind unsicher“. Solche Höhen werden nicht vorgeschlagen.</li>
-      <li>Fehlen Winddaten, rechnet die App ohne Wind und sagt das in der Leiste unten.</li>
-      <li>Das Wettermodell wählst du in den Einstellungen, siehe „Wettermodelle“.</li>
-      <li>Der Wind wird zwischen den vollen Stunden und zwischen den Höhenstufen gemittelt. Bei Böen zählt der höhere der beiden Stundenwerte.</li>
-      <li>Für jeden Abschnitt rechnet die App aus seinem Kurs Gegen-, Rücken- und Seitenwind. Du hältst dabei gegen den Seitenwind vor.</li>
-      <li><b>Trimmer langsam</b> und <b>Trimmer schnell</b> sind die beiden Geschwindigkeiten deines Motorschirms aus den Einstellungen.</li>
-      <li>Ein Strich statt einer Zeit heißt: Bei diesem Wind ist die Route so nicht fliegbar.</li>
-      <li>Wählbar sind heute und die nächsten fünf Tage. Je weiter voraus, desto unsicherer.</li>
-    </ul>
-    <h3>Nicht eingerechnet</h3>
-    <ul>
-      <li>Steigen, Sinken, Kurven und Warteschleifen.</li>
-      <li>Dass sich der Wind während des Flugs oder entlang der Route ändert.</li>
+      <li>Die App berechnet für jeden Abschnitt Gegen-, Rücken- und Seitenwind. Grundlage sind die Geschwindigkeiten deines Motorschirms für <b>Trimmer langsam</b> und <b>Trimmer schnell</b>.</li>
+      <li>Der Höhenwind gilt für die <b>Mitte des Routengebiets</b> zur Abflugzeit, Bodenwind und Böen für den <b>Startplatz</b>.</li>
+      <li><b>Nicht eingerechnet:</b> Steigen, Sinken, Kurven und Wind, der sich unterwegs ändert.</li>
+      <li><b>Strich statt Zeit:</b> Bei diesem Wind ist die Route so nicht fliegbar.</li>
+      <li><b>„Wind unsicher“:</b> Der Boden in der Mitte des Gebiets liegt höher als deine Flughöhe.</li>
+      <li>Fehlen Winddaten, rechnet die App ohne Wind und weist darauf hin.</li>
+      <li>Planen kannst du bis fünf Tage voraus. Je später der Flug, desto unsicherer die Vorhersage.</li>
     </ul>
   </details>
   <details class="info">
     <summary>Wettermodelle</summary>
     <p><b>Tipp:</b> Für Flüge heute und morgen bei DWD ICON bleiben und mit Météo-France vergleichen. Liegen beide weit auseinander, ist die Vorhersage unsicher.</p>
-    <h3>DWD ICON (D2, EU, Global), Standard</h3>
-    <p>Eine Kombination: Für jeden Ort und Zeitpunkt nimmt sie das feinste verfügbare Modell des Deutschen Wetterdienstes.</p>
     <ul>
-      <li><b>ICON-D2:</b> 2 km Raster, Deutschland, Österreich, Schweiz und Umgebung, etwa 2 Tage voraus.</li>
-      <li><b>ICON-EU:</b> 6,5 km, Europa, etwa 5 Tage.</li>
-      <li><b>ICON Global:</b> 13 km, weltweit, etwa 7 Tage.</li>
+      <li><b>DWD ICON (Standard):</b> nimmt automatisch das feinste verfügbare Modell. D2: 2 km Raster, Deutschland, Österreich, Schweiz und Umgebung, etwa 2 Tage. EU: 6,5 km, Europa, etwa 5 Tage. Global: 13 km, weltweit.</li>
+      <li><b>Météo-France:</b> 1,5 bis 2,5 km um Frankreich (etwa 2 Tage), sonst 11 km in Europa. Reicht etwa 4 Tage. Gute zweite Meinung.</li>
+      <li><b>ECMWF IFS:</b> 25 km, weltweit. Gut für die Wetterlage ab dem dritten Tag, zu grob für Einzelheiten im Gelände.</li>
+      <li><b>UK Met Office:</b> 2 km um Großbritannien und Irland (etwa 2 Tage), sonst 10 km. Nach etwa 64 Stunden fehlen Werte in niedriger Höhe, der Wind wird dort dann meist etwas zu stark angezeigt.</li>
+      <li><b>NOAA GFS:</b> 13 km, Höhenwind 25 km. Nur als grober Vergleich.</li>
     </ul>
-    <h3>ECMWF IFS</h3>
-    <ul><li>Europäisches Globalmodell, etwa 25 km Raster. Gut für die Wetterlage ab dem dritten Tag, zu grob für Einzelheiten im Gelände. Weniger Höhenstufen, dazwischen mittelt die App.</li></ul>
-    <h3>Météo-France (AROME, ARPEGE)</h3>
-    <ul><li>1,5 bis 2,5 km in Frankreich und Umgebung (etwa 2 Tage), sonst 11 km in Europa. Reicht insgesamt etwa 4 Tage. Eine gute zweite Meinung.</li></ul>
-    <h3>NOAA GFS</h3>
-    <ul><li>US-Globalmodell, in Europa 13 km Raster, beim Höhenwind 25 km. Ein grober Vergleich.</li></ul>
-    <h3>UK Met Office</h3>
-    <ul><li>Weltweit 10 km, um Großbritannien und Irland 2 km (etwa 2 Tage). Den Wind in 80, 120 und 180 m liefert es nur für etwa 64 Stunden: Danach mittelt die App vom Boden bis zur nächsten Druckstufe, was meist etwas zu viel Wind ergibt.</li></ul>
-    <p>Die App bietet höchstens heute und fünf weitere Tage an, auch wenn ein Modell weiter rechnet. Die Thermik kommt immer von NOAA GFS, egal welches Modell du wählst. Angaben nach der <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Dokumentation von Open-Meteo</a>.</p>
+    <p>Das Modell wählst du in den Einstellungen. Die Thermik kommt immer von NOAA GFS. Mehr dazu in der <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Dokumentation von Open-Meteo</a>.</p>
   </details>
   <details class="info">
     <summary>Abruflimit beim Wetterdienst</summary>
     <ul>
-      <li>Die Winddaten kommen kostenlos von Open-Meteo. Dafür gilt eine <a href="https://open-meteo.com/en/pricing" target="_blank" rel="noopener">Obergrenze</a>: etwa 600 Abrufe je Minute, 5.000 je Stunde und 10.000 je Tag. Eine Vorhersage mit vielen Werten zählt als mehrere Abrufe.</li>
-      <li>Gezählt wird je <b>Internetanschluss</b> (IP-Adresse), nicht je Gerät. Handy und PC im selben WLAN teilen sich das Kontingent, ebenso andere Programme, die Open-Meteo nutzen.</li>
-      <li>Ist die Grenze erreicht, steht im Windfeld „Abruflimit von Open-Meteo erreicht“, und die Zeiten gelten ohne Wind.</li>
-      <li><b>Was hilft:</b> warten (je nach Grenze eine Minute, eine Stunde oder bis zum nächsten Tag) oder die Verbindung wechseln, am Handy zum Beispiel WLAN ausschalten und Mobilfunk nutzen.</li>
-      <li>Neu abgerufen wird der Wind, wenn sich die Mitte der Route um rund 1 km verschiebt, nach 30 Minuten oder beim Wechsel des Wettermodells. Gelände und Karten zählen nicht dazu.</li>
+      <li>Open-Meteo liefert die Winddaten kostenlos, aber mit <a href="https://open-meteo.com/en/pricing" target="_blank" rel="noopener">Obergrenze</a>: 600 Abrufe je Minute, 5.000 je Stunde und 10.000 je Tag. Eine Vorhersage zählt als mehrere Abrufe.</li>
+      <li>Gezählt wird je <b>Internetanschluss</b>. Alle Geräte und Programme im selben WLAN teilen sich das Limit.</li>
+      <li>Ist es erreicht, steht das im Windfeld, und die Zeiten gelten ohne Wind.</li>
+      <li><b>Was hilft:</b> warten oder am Handy vom WLAN auf Mobilfunk wechseln.</li>
     </ul>
   </details>
   <details class="info">
-    <summary>Flughöhe und ruhige Luft</summary>
+    <summary>Flughöhe und Gelände</summary>
     <ul>
-      <li>Die geplante Höhe (100 bis 1000 m) zählt <b>über dem Startplatz</b>. AMSL ist die Höhe über dem Meer.</li>
-      <li>In den Einstellungen kannst du das <b>Gelände entlang der Route</b> abschalten. Dann wird nur die Höhe des Abflugorts geladen, von Open-Meteo zusammen mit dem Wind: ohne Höhenprofil, Geländeabstand und Geländewarnung, Vorschläge ab 100 m über dem Abflugort.</li>
-      <li>Die App rechnet mit dieser Höhe über dem Meer auf der ganzen Route. Die Höhe <b>über Grund</b> ändert sich deshalb mit dem Gelände.</li>
-      <li>Das <b>Höhenprofil</b> zeigt Gelände und Flughöhe entlang der Route. Tippe hinein oder fahre mit der Maus darüber, um an einer Stelle den Abstand abzulesen. Die Stelle erscheint auch auf der Karte.</li>
-      <li><b>Vorschläge</b> gibt es nur für Höhen, die mindestens 100 m über dem höchsten Gelände der Route liegen. Mindestflughöhen sind je Land verschieden: Die App prüft sie nicht, die Entscheidung liegt bei dir. Ohne Geländedaten gibt es keinen Vorschlag.</li>
-      <li><b>Kürzeste Flugzeit:</b> Die App rechnet alle Höhen in 50-m-Schritten mit Trimmer langsam. Bringt eine höhere Stufe weniger als 30 Sekunden, bleibt sie bei der tieferen.</li>
+      <li>Du stellst die Höhe <b>über dem Startplatz</b> ein. Auf der ganzen Route bleibt die Höhe über dem Meer (AMSL) gleich, der Abstand zum Boden ändert sich also mit dem Gelände.</li>
+      <li>Das <b>Höhenprofil</b> zeigt Gelände und Flughöhe. Tippe hinein, um den Abstand an einer Stelle abzulesen.</li>
+      <li>Gewarnt wird erst, wenn das Gelände deine Flughöhe <b>erreicht</b>. Geprüft wird nur genau auf der Linie, und das Höhenmodell glättet Gipfel. Plane deshalb Abstand ein.</li>
+      <li><b>Höhenvorschläge</b> beginnen 100 m über dem höchsten Gelände der Route. Das ist ein Rechenwert, keine Empfehlung für eine Mindesthöhe.</li>
+      <li><b>Kürzeste Flugzeit</b> gilt für Trimmer langsam. Unter 30 Sekunden Gewinn bleibt der Vorschlag bei der tieferen Höhe.</li>
+      <li>Schaltest du das Gelände in den Einstellungen ab, entfallen Profil und Geländewarnung. Vorschläge beginnen dann 100 m über dem Startplatz, egal wie hoch das Gelände unterwegs ist.</li>
     </ul>
-    <h3>„Ruhigste Luft“ ist eine Schätzung (Beta)</h3>
+  </details>
+  <details class="info">
+    <summary>„Ruhigste Luft“ (Beta)</summary>
+    <p><b>Nur eine Schätzung, noch nicht unter realen Bedingungen überprüft. Verlass dich nicht darauf.</b></p>
     <ul>
-      <li><b>Beta-Funktion:</b> Sie ist noch nicht unter realen Bedingungen überprüft. Verlass dich nicht darauf.</li>
-      <li>Gesucht wird ab 150 m über Start und mit mindestens 100 m Abstand zum Gelände.</li>
-      <li>Bewertet werden Windstärke, Windunterschied zwischen 100 m darunter und darüber (Scherung), Böen am Boden (bis 600 m, nach oben abnehmend) und Thermik unterhalb ihrer Obergrenze (Modell NOAA GFS).</li>
-      <li>Thermik ab 1 m/s Steigen gilt mindestens als mäßig, ab 2 m/s als unruhig.</li>
-      <li>Lässt sich die Thermik nicht laden, gibt es keinen Vorschlag „Ruhigste Luft“.</li>
-      <li>Das Ergebnis heißt ruhig, mäßig oder unruhig. Die Gewichtung ist eine eigene Faustformel und nicht wissenschaftlich geprüft.</li>
+      <li>Eine eigene Faustformel bewertet Windstärke, Windunterschiede zwischen den Höhen, Böen am Boden und Thermik. Gesucht wird ab 150 m über dem Startplatz.</li>
+      <li>Das Ergebnis heißt ruhig, mäßig oder unruhig. Ohne Thermikdaten gibt es keinen Vorschlag.</li>
       <li><b>Nicht erkannt</b> werden Turbulenzen durch Gelände (Lee, Rotoren), einzelne Thermikblasen, Schauer und Gewitter.</li>
     </ul>
   </details>
   <details class="info">
     <summary>Benzin</summary>
     <ul>
-      <li>Verbrauch = Liter pro Stunde × Flugzeit, angezeigt für beide Trimmerstellungen.</li>
-      <li>Für Trimmer schnell gilt der Wert „L/h schnell“ deines Schirms. Ist er leer, rechnet die App mit demselben Verbrauch wie bei Trimmer langsam und markiert den Wert mit *. Schneller fliegen braucht in Wirklichkeit eher mehr.</li>
-      <li>Die Reserve ist in Minuten eingestellt (anfangs 30) und zählt zum Bedarf.</li>
-      <li>Rot heißt: Die Reserve wird angegriffen oder der Tank reicht nicht.</li>
-      <li>Start, Steigflug und Warmlaufen sind nicht extra eingerechnet.</li>
+      <li>Verbrauch = Liter pro Stunde × Flugzeit. Dazu kommt die Reserve aus den Einstellungen (anfangs 30 Minuten).</li>
+      <li><b>Rot:</b> Der Tank reicht nicht, die Reserve wird angegriffen oder die Route ist so nicht fliegbar.</li>
+      <li><b>Sternchen (*):</b> Für Trimmer schnell ist kein eigener Verbrauch eingetragen, die App rechnet mit dem für langsam. Tatsächlich brauchst du eher mehr.</li>
+      <li><b>Nicht eingerechnet:</b> Warmlaufen, Start und Steigflug.</li>
     </ul>
   </details>
   <details class="info">
-    <summary>Warnungen</summary>
+    <summary>Wann die App warnt</summary>
     <ul>
-      <li><b>Gelände:</b> Unter dem Höhenregler steht der kleinste Abstand zwischen geplanter Höhe und Boden. Gewarnt wird, wenn das Gelände deine Flughöhe erreicht. Geprüft wird etwa alle 50 m genau auf der Linie. Das Höhenmodell glättet Gipfel, und was neben der Linie liegt, zählt nicht. Lädt das Gelände nicht, sagt die App das.</li>
-      <li><b>Wind:</b> mehr als 60 % deiner langsamen Geschwindigkeit in Flughöhe.</li>
-      <li><b>Böen:</b> mehr als 25 km/h am Boden, am Startplatz oder in der Mitte des Routengebiets.</li>
-      <li><b>Tageslicht:</b> Gelb bei Abflug vor Sonnenaufgang oder Landung nach Sonnenuntergang, rot außerhalb der bürgerlichen Dämmerung (Nacht). Gerechnet für den Startplatz, mit der Uhrzeit deines Geräts.</li>
+      <li><b>Gelände:</b> Es erreicht deine Flughöhe oder ließ sich nicht laden.</li>
+      <li><b>Höhenwind:</b> mehr als 60 % deiner Geschwindigkeit mit Trimmer langsam.</li>
+      <li><b>Böen:</b> mehr als 25 km/h am Boden.</li>
+      <li><b>Benzin:</b> Tank oder Reserve reichen nicht.</li>
+      <li><b>Tageslicht:</b> gelb vor Sonnenaufgang oder nach Sonnenuntergang, rot vor der Morgen- oder nach der Abenddämmerung.</li>
     </ul>
-    <h3>Das zeigt die App nicht</h3>
-    <ul>
-      <li>Lufträume und Sperrgebiete.</li>
-      <li>Masten, Windräder, Leitungen und andere Hindernisse.</li>
-      <li>NOTAM, Regen, Gewitter und Sicht.</li>
-      <li>Ob du an einem Ort starten oder landen darfst.</li>
-    </ul>
+    <p>Keine Warnung heißt nicht, dass der Flug sicher ist.</p>
   </details>
   <details class="info">
     <summary>Speichern und Export</summary>
-    <h3>Wo deine Daten liegen</h3>
     <ul>
-      <li>Routen, Motorschirme, Favoriten und Einstellungen liegen <b>nur in diesem Browser</b>. Es gibt keinen Abgleich zwischen Handy und PC.</li>
-      <li>Wer die Browserdaten löscht, löscht auch sie. Wichtige Routen zusätzlich exportieren.</li>
-    </ul>
-    <h3>Export</h3>
-    <ul>
-      <li>XCTrack (.xctsk, Wendepunkte mit 100 m Radius), GPX, KML (Google Earth) und CUP (SeeYou, Naviter).</li>
-      <li>Der Browser kann diese Dateien nicht direkt an eine App teilen: herunterladen und dann mit der Navi-App öffnen.</li>
-      <li>Prüfe die Route nach dem Import in deinem Navi.</li>
+      <li>Routen, Motorschirme, Favoriten und Einstellungen liegen <b>nur in diesem Browser</b>. Löschst du die Browserdaten, sind sie weg. Wichtige Routen deshalb exportieren.</li>
+      <li>Export für XCTrack (.xctsk, Wendepunkte mit 100 m Radius), als GPX, KML (Google Earth) und CUP (SeeYou, Naviter).</li>
+      <li>Datei herunterladen, mit der Navi-App öffnen und die Route dort prüfen.</li>
+      <li>Ohne Netz startet die App, Wind und Karten brauchen aber Internet.</li>
     </ul>
   </details>
   <details class="info">
-    <summary>Datenquellen und Datenschutz</summary>
-    <ul>
-      <li>Wind und Thermik: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0, frei für nicht-kommerzielle Nutzung). Wind vom gewählten Modell (DWD, ECMWF, Météo-France, NOAA, UK Met Office; Daten des UK Met Office unter CC BY-SA 4.0), Thermik von NOAA GFS.</li>
-      <li>Geländehöhe: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (Mapzen, bei AWS); ist das Gelände in den Einstellungen abgeschaltet, kommt die Höhe des Abflugorts von Open-Meteo. Europa: erstellt mit Daten und Informationen von Copernicus, finanziert von der Europäischen Union (EU-DEM). Österreich: © offene Daten Österreichs, Digitales Geländemodell (DGM). Norwegen: © Kartverket. Großbritannien: © Environment Agency copyright and/or database right 2015. Weitere Gebiete: SRTM und GMTED2010 mit Dank an den U.S. Geological Survey, ETOPO1 von NOAA.</li>
-      <li>Flugplätze: <a href="https://ourairports.com/data/" target="_blank" rel="noopener">OurAirports</a> (gemeinfrei), Europa, Stand 30.12.2026. Von Freiwilligen gepflegt, kann Lücken und Fehler haben.</li>
-      <li>Karten: OpenStreetMap, OpenTopoMap (CC-BY-SA), Satellitenbilder von Esri. Kartentechnik: Leaflet.</li>
-    </ul>
+    <summary>Datenschutz und Quellen</summary>
     <h3>Datenschutz</h3>
     <ul>
-      <li>Kein Konto, keine Werbung, keine Auswertung, keine Cookies.</li>
-      <li>Die Wetter-, Gelände- und Kartendienste erhalten die angefragten Koordinaten und deine IP-Adresse. Die App liegt bei GitHub, das ebenfalls die IP-Adresse sieht.</li>
-      <li>Ohne Netz startet die App, Karten und Wind brauchen Internet.</li>
+      <li>Kein Konto, keine Werbung, keine Cookies. Die App wertet dein Verhalten nicht aus.</li>
+      <li>Wetter-, Gelände- und Kartendienste erhalten deine IP-Adresse und die Koordinaten der abgefragten Orte, also auch deinen Standort, wenn du dort planst. GitHub, wo die App liegt, sieht ebenfalls die IP-Adresse.</li>
     </ul>
+    <h3>Quellen und Lizenzen</h3>
+    <ul>
+      <li><b>Wind und Thermik:</b> <a href="https://open-meteo.com/" target="_blank" rel="noopener">Wetterdaten von Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>, kostenlos nur für nicht-kommerzielle Nutzung), von der App umgerechnet. Modelle: DWD, ECMWF, Météo-France, NOAA, UK Met Office (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener">CC BY-SA 4.0</a>).</li>
+      <li><b>Flugplätze:</b> <a href="https://ourairports.com/data/" target="_blank" rel="noopener">OurAirports</a> (gemeinfrei), Stand 30.12.2026. Von Freiwilligen gepflegt, Lücken und Fehler sind möglich.</li>
+      <li><b>Karten:</b> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a>; © <a href="https://opentopomap.org" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA), SRTM; Satellitenbilder © Esri, Maxar, Earthstar Geographics. Kartentechnik: Leaflet.</li>
+      <li><b>Gelände:</b> <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (Mapzen, bei AWS), bei abgeschaltetem Gelände Open-Meteo.</li>
+    </ul>
+    <p class="sub">Geländedaten im Einzelnen: Europa: erstellt mit Daten und Informationen von Copernicus, finanziert von der Europäischen Union (EU-DEM). Österreich: © offene Daten Österreichs, Digitales Geländemodell (DGM). Norwegen: © Kartverket. Großbritannien: © Environment Agency copyright and/or database right 2015. All rights reserved. Nördlich von 60°: ArcticDEM, erstellt aus Bildern von DigitalGlobe, Inc., gefördert durch die National Science Foundation (1043681, 1559691, 1542736). Weitere: SRTM und GMTED2010 mit Dank an den U.S. Geological Survey, ETOPO1 von der U.S. National Oceanic and Atmospheric Administration.</p>
   </details>
 </template>
 
