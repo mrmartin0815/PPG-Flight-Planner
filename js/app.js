@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.8'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.9'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -473,18 +473,18 @@
         el('td', {}, time(l)), el('td', {}, time(fo.parts[i])));
     });
     $('#leg-table').replaceChildren(el('table', {},
-      el('tr', {}, ['Abschnitt', 'Länge', 'Kurs', 'Wind', 'Zu', 'Offen'].map(t => el('th', {}, t))), rows),
+      el('tr', {}, ['Abschnitt', 'Länge', 'Kurs', 'Wind', 'Langsam', 'Schnell'].map(t => el('th', {}, t))), rows),
       el('p', { class: 'sub', style: 'margin:0 0 12px' }, 'Wind: + Rückenwind, − Gegenwind in km/h. Seitenwind ist in der Zeit mit eingerechnet.'));
   }
 
   function renderNoWind(all, w) {
     $('#nowind').textContent = all.length > 1 && w
-      ? `Ohne Wind: ${dur(Logic.flight(all, w.closed, null).hours)} (Trimmer zu), ${dur(Logic.flight(all, w.open, null).hours)} (offen)` : '';
+      ? `Ohne Wind: ${dur(Logic.flight(all, w.closed, null).hours)} (Trimmer langsam), ${dur(Logic.flight(all, w.open, null).hours)} (schnell)` : '';
   }
 
   function renderFuel(c, o) {
     const line = f => f ? `${num(f.used)} L + ${num(f.reserve)} L Reserve = ${num(f.need)} L` : '–';
-    $('#fuel-detail').textContent = c || o ? `Benzin Trimmer zu: ${line(c)}. Offen: ${line(o)}.`
+    $('#fuel-detail').textContent = c || o ? `Benzin Trimmer langsam: ${line(c)}. Schnell: ${line(o)}.`
       + (c && c.tank ? ` Tank ${num(c.tank)} L reicht ${dur(c.endurance)}.` : '') : '';
   }
 
@@ -493,8 +493,8 @@
     const add = (cls, text) => list.push(el('div', { class: 'note ' + cls }, text));
     const w = wing();
     if (!w) add('warn', 'Lege in den Einstellungen einen Motorschirm an.');
-    if (fc && fc.hours == null) add('bad', fo && fo.hours != null ? 'Mit geschlossenem Trimmer ist die Route bei diesem Wind nicht fliegbar.' : 'Der Wind ist zu stark: Die Route ist so nicht fliegbar.');
-    for (const [f, label] of [[fuelC, 'Trimmer zu'], [fuelO, 'Trimmer offen']]) {
+    if (fc && fc.hours == null) add('bad', fo && fo.hours != null ? 'Mit Trimmer langsam ist die Route bei diesem Wind nicht fliegbar.' : 'Der Wind ist zu stark: Die Route ist so nicht fliegbar.');
+    for (const [f, label] of [[fuelC, 'Trimmer langsam'], [fuelO, 'Trimmer schnell']]) {
       if (!f || !f.tank) continue;
       if (f.state === 'empty') add('bad', `Benzin reicht nicht (${label}): ${num(f.used)} L Verbrauch, Tank ${num(f.tank)} L.`);
       else if (f.state === 'reserve') add('warn', `Reserve wird angegriffen (${label}): Nach der Landung bleiben ${num(f.left)} L.`);
@@ -533,7 +533,7 @@
       el('div', {}, el('small', {}, title), el('b', {}, `${Math.round(row.amsl)} m AMSL`), el('small', {}, `${row.agl} m über Start, ${info}`)),
       el('button', { class: 'btn small', disabled: row.agl === height, onclick: () => setHeight(row.agl) }, row.agl === height ? 'Gewählt' : 'Übernehmen'));
     const windText = x => `Wind ${Math.round(x.wind.speed)} km/h ${dirName(x.wind.dir)}`;
-    if (has && r.fastest) box.append(card('Kürzeste Flugzeit (Trimmer zu)', r.fastest, `${dur(r.fastest.hours)}, ${windText(r.fastest)}`));
+    if (has && r.fastest) box.append(card('Kürzeste Flugzeit (Trimmer langsam)', r.fastest, `${dur(r.fastest.hours)}, ${windText(r.fastest)}`));
     if (r.calmest) box.append(card('Ruhigste Luft (Schätzung)', r.calmest, `${CALM[Logic.calmClass(r.calmest.rough)]}, ${windText(r.calmest)}` + (has ? `, ${dur(r.calmest.hours)}` : '')));
     box.append(el('p', { class: 'sub', style: 'margin:-2px 4px 10px' },
       thermal && thermal.w > 0.5 ? `Thermik bis etwa ${Math.round(thermal.blh)} m über Grund (GFS). ` : '',
@@ -609,10 +609,10 @@
     const dec = v => v == null ? '' : String(v);
     const n = (label, value, required) => field(label, { type: 'number', step: 'any', min: '0.1', inputmode: 'decimal', value: dec(value), required });
     const [ln, name] = field('Name', { class: 'text', value: w.name, required: true, maxlength: '40' });
-    const [lc, closed] = n('km/h Trimmer zu', w.closed, true);
-    const [lo, open] = n('km/h Trimmer offen', w.open, true);
+    const [lc, closed] = n('km/h Trimmer langsam', w.closed, true);
+    const [lo, open] = n('km/h Trimmer schnell', w.open, true);
     const [lb, burn] = n('Liter pro Stunde', w.burn, true);
-    const [lbo, burnOpen] = n('L/h offen (optional)', w.burnOpen, false);
+    const [lbo, burnOpen] = n('L/h schnell (optional)', w.burnOpen, false);
     const [lt, tank] = n('Tankvolumen in Liter', w.tank, true);
     openDialog(isNew ? 'Neuer Motorschirm' : 'Motorschirm',
       el('form', {
