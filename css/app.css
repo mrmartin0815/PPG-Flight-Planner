@@ -334,3 +334,5 @@ details.info li::marker{color:var(--accent)}
 dialog.page #dlg-body>ul{padding-left:20px}
 dialog.page #dlg-body>ul li{margin:0 0 10px}
 dialog.page #dlg-body>.btn{background:var(--card);margin:0 0 6px}
+/* der Hinweis oben würde sonst über dem Namen im Kartenfenster liegen */
+body:has(.leaflet-popup) #hint{visibility:hidden}

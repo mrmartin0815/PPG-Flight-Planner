@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.58'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.59'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -90,7 +90,10 @@
   const arrow = d => el('span', { class: 'arrow', style: `transform:rotate(${Math.round(d)}deg)`, 'aria-hidden': 'true' }, '↓');
 
   // ---------- Karte ----------
-  const view = store.get('view', { lat: 48.6, lon: 9.4, zoom: 9 });
+  // Ganz neu auf diesem Gerät (nichts gespeichert, Hinweis noch nie bestätigt): später nach dem Startort fragen.
+  // Gemerkt wird das, weil bis dahin schon ein Ausschnitt gespeichert sein kann.
+  if (!store.get('view', null) && !route.start && !route.points.length && !store.get('consent', 0)) store.set('welcome', true);
+  const view = store.get('view', { lat: 50.3, lon: 10.4, zoom: 5 }); // Übersicht Mitteleuropa
   const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([view.lat, view.lon], view.zoom);
   // Maßstab und Quellenangabe der Karten: am PC unten in den Ecken, am Handy klein über der unteren Leiste
   map.attributionControl.setPrefix(false);
@@ -256,9 +259,9 @@
     $('#hint').textContent = text;
     setTimeout(render, 6000);
   }
-  function locate() {
+  function locate({ found, failed = flash } = {}) {
     const button = $('#btn-locate');
-    if (!navigator.geolocation) { flash('Dieses Gerät liefert keinen Standort.'); return; }
+    if (!navigator.geolocation) { failed('Dieses Gerät liefert keinen Standort.'); return; }
     button.disabled = true;
     navigator.geolocation.getCurrentPosition(pos => {
       button.disabled = false;
@@ -269,9 +272,10 @@
         .on('click', () => showPlace(p)).addTo(meLayer);
       map.closePopup();
       centerOn(p, Math.max(map.getZoom(), 13));
+      found?.(p);
     }, err => {
       button.disabled = false;
-      flash(err.code === 1 ? 'Standort gesperrt. Erlaube der Seite in den Browser-Einstellungen den Zugriff.' : 'Standort nicht gefunden. Ist die Ortung eingeschaltet?');
+      failed(err.code === 1 ? 'Standort gesperrt. Erlaube der Seite in den Browser-Einstellungen den Zugriff.' : 'Standort nicht gefunden. Ist die Ortung eingeschaltet?');
     }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 });
   }
 
@@ -1354,7 +1358,7 @@
   $('#layers').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setLayer(b.dataset.layer); });
   $('#btn-settings').addEventListener('click', settings);
   $('#btn-info').addEventListener('click', infoDialog);
-  $('#btn-locate').addEventListener('click', locate);
+  $('#btn-locate').addEventListener('click', () => locate());
   $('#btn-fit').addEventListener('click', () => { setSheet(false); fitRoute(); });
   // Beim Einschalten und beim Wechsel der Art die ganze Fläche zeigen, sonst bleibt der Ausschnitt
   const fitRange = () => { if (rangeArea.length) fitRoute(rangeArea); };
@@ -1482,13 +1486,36 @@
 
   // ---------- Hinweis beim ersten Start ----------
   // Erst erhöhen, wenn sich der Text wesentlich ändert: Dann muss neu bestätigt werden
+  // Erster Start: Standort nur auf Antippen, sonst suchen oder einfach schließen
+  function welcome(problem) {
+    const search = () => { closeDialog(); $('#q').focus(); };
+    const here = el('button', { type: 'button', class: 'btn primary', onclick: () => {
+      here.disabled = true;
+      here.textContent = 'Standort wird gesucht …';
+      // Wer das Fenster inzwischen geschlossen hat, wird nicht noch einmal gefragt
+      const waiting = () => dlg.open && here.isConnected;
+      locate({
+        found: p => { if (waiting()) { closeDialog(); showPlace(p); } },
+        failed: text => { if (waiting()) welcome(text); else flash(text); }
+      });
+    } }, 'Meinen Standort verwenden');
+    openDialog('Wo möchtest du starten?',
+      problem ? el('p', { class: 'note warn' }, problem) : null,
+      el('div', { class: 'buttons' }, here, el('button', { type: 'button', class: problem ? 'btn primary' : 'btn', onclick: search }, 'Ort suchen')));
+  }
+  function greet() {
+    if (!store.get('welcome', false)) return;
+    store.set('welcome', false);
+    if (!route.start) welcome();
+  }
+
   const CONSENT = 1;
   const consent = $('#consent');
   if (store.get('consent', 0) < CONSENT) {
     consent.addEventListener('cancel', e => e.preventDefault()); // Esc schließt nicht
     // Manche Browser schließen beim zweiten Esc trotzdem: dann wieder öffnen
     consent.addEventListener('close', () => { if (consent.dataset.ok !== '1') consent.showModal(); });
-    $('#consent-ok').addEventListener('click', () => { consent.dataset.ok = '1'; store.set('consent', CONSENT); consent.close(); });
+    $('#consent-ok').addEventListener('click', () => { consent.dataset.ok = '1'; store.set('consent', CONSENT); consent.close(); greet(); });
     consent.showModal();
   }
 
@@ -1502,6 +1529,7 @@
   drawRoute();
   update();
   if (route.start) fitRoute();
+  if (!consent.open) greet(); // neu geladen, bevor die Frage kam
   Data.airfields().then(list => { fields = list; drawFields(); if (document.activeElement === $('#q')) showResults(); },
     () => { $('#hint').textContent = 'Die Flugplatzliste konnte nicht geladen werden.'; });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => { });
