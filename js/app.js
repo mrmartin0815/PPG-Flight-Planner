@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.30'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.31'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -874,12 +874,13 @@
     const isNew = !w;
     w = w || { id: uid(), name: '', closed: 40, open: 50, burn: 4, burnOpen: 5, tank: 11.5 };
     const dec = v => v == null ? '' : String(v);
-    const n = (label, value, required) => field(label, { type: 'number', step: 'any', min: '0.1', inputmode: 'decimal', value: dec(value), required });
+    // Beschriftung immer in zwei Zeilen, damit die Felder nebeneinander auf gleicher Höhe stehen
+    const n = (label, value, required) => field(Array.isArray(label) ? el('span', {}, label[0], el('br'), label[1]) : label, { type: 'number', step: 'any', min: '0.1', inputmode: 'decimal', value: dec(value), required });
     const [ln, name] = field('Name', { class: 'text', value: w.name, required: true, maxlength: '40' });
-    const [lc, closed] = n('km/h Trimmer langsam', w.closed, true);
-    const [lo, open] = n('km/h Trimmer schnell', w.open, true);
-    const [lb, burn] = n('Liter pro Stunde', w.burn, true);
-    const [lbo, burnOpen] = n('L/h schnell (optional)', w.burnOpen, false);
+    const [lc, closed] = n(['km/h,', 'Trimmer langsam'], w.closed, true);
+    const [lo, open] = n(['km/h,', 'Trimmer schnell'], w.open, true);
+    const [lb, burn] = n(['Liter pro Stunde,', 'Trimmer langsam'], w.burn, true);
+    const [lbo, burnOpen] = n(['Liter pro Stunde,', 'Trimmer schnell'], w.burnOpen, false);
     const [lt, tank] = n('Tankvolumen in Liter', w.tank, true);
     const check = () => open.setCustomValidity(+open.value < +closed.value ? 'Trimmer schnell darf nicht langsamer sein als Trimmer langsam.' : '');
     closed.addEventListener('input', check);
@@ -894,7 +895,8 @@
           saveWings();
           settings();
         }
-      }, ln, el('div', { class: 'two' }, lc, lo, lb, lbo, lt),
+      }, ln, el('div', { class: 'two' }, lc, lo, lb, lbo), lt,
+        el('p', { class: 'sub', style: 'margin:0 0 10px' }, 'Bleibt der Verbrauch für Trimmer schnell leer, gilt der für langsam.'),
         el('div', { class: 'buttons' },
           el('button', { class: 'btn primary', type: 'submit' }, 'Speichern'),
           el('button', { class: 'btn', type: 'button', onclick: settings }, 'Abbrechen'),
