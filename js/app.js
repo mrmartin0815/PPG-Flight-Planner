@@ -1294,8 +1294,10 @@
           download(file(f));
           // XCTrack öffnet die Datei nicht aus den Downloads heraus, nur über sein eigenes Menü
           if (f.ext !== 'xctsk') status.replaceChildren(el('div', { class: 'note info' }, `.${f.ext} heruntergeladen. Öffne die Datei in den Downloads mit deiner Navi-App.`));
-          else status.replaceChildren(el('div', { class: 'note info' }, '.xctsk heruntergeladen. So lädst du sie in XCTrack:',
-            el('ol', {}, ['Navigation', 'Wegpunkte / XC Navigation', 'Menü mit den drei Punkten (⋮)', 'Aufgabe laden von …', 'Importieren aus einer Datei', 'Die Datei in den Downloads wählen'].map(t => el('li', {}, t)))));
+          else status.replaceChildren(el('div', { class: 'note info' }, '.xctsk heruntergeladen. So lädst du sie direkt in XCTrack:',
+            el('ol', {}, ['Navigation', 'Wegpunkte / XC Navigation', 'Menü mit den drei Punkten (⋮)', 'Aufgabe laden von …', 'Importieren aus einer Datei', 'Die Datei in den Downloads wählen'].map(t => el('li', {}, t))),
+            'Oder per E-Mail (braucht Internet):',
+            el('ol', {}, ['Die Datei als Anhang an dich selbst schicken', 'In der Mail den Anhang antippen', 'XCTrack wählen: Die Route öffnet sich als Wettkampfaufgabe, die du speichern kannst'].map(t => el('li', {}, t)))));
         }
       }, lineIcon(DOWNLOAD))));
     openDialog('Export', ln, el('div', { class: 'list' }, rows), status,
