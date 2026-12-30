@@ -9,7 +9,7 @@ Routenplanung für Paramotorflüge: eine PWA in reinem HTML, CSS und JavaScript,
 - Flugzeit mit Trimmer langsam und schnell, Gegen- und Rückenwind je Abschnitt
 - Höhenprofil: Gelände und Flughöhe entlang der Route
 - Abflugtag und -zeit, Höhenvergleich mit kürzester Flugzeit und ruhigster Luft
-- Benzinbedarf mit Reserve, Warnung bei zu wenig Sprit oder wenn das Gelände die Flughöhe erreicht
+- Benzinbedarf mit Reserve, Warnung bei zu wenig Sprit oder wenn das Gelände die Flughöhe erreicht; einstellbare Grenzen für Bodenwind, Böen, Höhenwind, Scherung und Thermik
 - Export als XCTrack (`.xctsk`), GPX, KML und CUP
 - Motorschirme, Favoriten und Routen werden nur auf dem Gerät gespeichert
 - Infoseite zu Bedienung, Annahmen, Grenzen und Datenquellen (im `<template id="info-page">` in `index.html`, bei Änderungen an der Rechnung mitpflegen)

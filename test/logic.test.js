@@ -156,7 +156,9 @@ test('Vorschläge nur über der Geländegrenze und mit sicherem Wind', () => {
 });
 
 test('Thermik begrenzt das Urteil nach unten', () => {
-  assert.equal(L.calmLevel(9.6, { w: 1.2, top: 800 }, 300), 1);
+  assert.equal(L.calmLevel(9.6, { w: 1.5, top: 800 }, 300), 1);
+  assert.equal(L.calmLevel(9.6, { w: 1.2, top: 800 }, 300), 0);
+  assert.equal(L.calmLevel(9.6, { w: 1.2, top: 800 }, 300, [1, 2]), 1);
   assert.equal(L.calmLevel(5, { w: 2.1, top: 800 }, 300), 2);
   assert.equal(L.calmLevel(5, { w: 2.1, top: 800 }, 900), 0);
 });
@@ -203,4 +205,14 @@ test('Thermik zählt über Meer, Meerestiefen als Meereshöhe', () => {
   assert.equal(L.calmLevel(5, th, 964) > 0, true);
   assert.equal(L.surfaceHeight(-18), 0);
   assert.equal(L.surfaceHeight(-4), -4);
+});
+
+test('Warngrenzen: Stufen, stärkster Höhenwind und Scherwind', () => {
+  assert.deepEqual([12, 13, 15, 16].map(v => L.windLevel(v, L.LIMITS.ground)), [0, 1, 1, 2]);
+  assert.deepEqual([1.3, 1.4, 2].map(w => L.thermLevel(w, L.LIMITS.therm)), [0, 1, 2]);
+  const prof = (z150, dir = 0) => ({ ground: 100, surface: L.toVec(10, 0), levels: [{ z: 110, ...L.toVec(10, 0) }, { z: 250, ...L.toVec(z150, dir) }, { z: 2000, ...L.toVec(5, dir) }] });
+  near(L.maxWind(prof(30), 100, 900).speed, 30, 1.5);
+  assert.equal(L.shear(prof(12)), null);
+  assert.equal(L.shear(prof(28)).z <= 150, true);
+  assert.equal(Math.round(L.shear(prof(12, 90)).to), 90);
 });

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.26'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.27'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -25,6 +25,7 @@
   let wings = store.get('wings', [{ id: 'w1', name: 'Ozone Spyder 4', closed: 40, open: 50, burn: 4.5, burnOpen: null, tank: 11.5 }]);
   let wingId = store.get('wingId', wings[0] && wings[0].id);
   let reserveMin = store.get('reserve', 30);
+  let limits = { ...Logic.LIMITS, ...store.get('limits', {}) };
   let types = store.get('types', ['L', 'M', 'S', 'G']);
   let favs = store.get('favs', []);
   let routes = store.get('routes', []);
@@ -715,11 +716,34 @@
       if (s.dawn != null && (dep < s.dawn || end > s.dusk)) add('bad', `Nacht: ${dep < s.dawn ? 'Abflug vor der Morgendämmerung' : `Landung etwa ${clock(end)}, nach der Abenddämmerung (${clock(s.dusk)})`}.`);
       else if (s.rise != null && (dep < s.rise || end > s.set)) add('warn', dep < s.rise ? `Abflug vor Sonnenaufgang (${clock(s.rise)}).` : `Landung etwa ${clock(end)}, nach Sonnenuntergang (${clock(s.set)}).`);
     }
-    const g = startSurface(profile);
-    if (g && g.gust != null && g.gust > 25) add('warn', `Böen ${g.atStart ? 'am Startplatz' : 'am Boden'} bis ${Math.round(g.gust)} km/h.`);
-    if (g && g.atStart && profile && profile.gust != null && profile.gust > 25 && profile.gust > (g.gust || 0) + 5) add('warn', `Böen im Routengebiet bis ${Math.round(profile.gust)} km/h.`);
-    if (w && wind && wind.speed > 0.6 * w.closed) add('warn', `Starker Höhenwind: ${Math.round(wind.speed)} km/h bei ${w.closed} km/h Eigengeschwindigkeit.`);
+    weatherWarnings(add, wind, profile, base);
     $('#warnings').replaceChildren(...list);
+  }
+
+  // Wind, Böen, Scherung und Thermik gegen die eigenen Grenzen (Einstellungen), alles zur Abflugzeit
+  function weatherWarnings(add, wind, profile, base) {
+    const check = (v, key, text) => {
+      const level = Logic.windLevel(Math.round(v), limits[key]);
+      if (level) add(level === 2 ? 'bad' : 'warn', `${text} (deine Grenze: ${num(limits[key][level - 1], 0)} km/h).`);
+    };
+    const g = startSurface(profile);
+    if (g) {
+      const where = g.atStart ? 'am Startplatz' : 'am Boden';
+      if (g.wind) check(g.wind.speed, 'ground', `Bodenwind ${where} ${Math.round(g.wind.speed)} km/h`);
+      if (g.gust != null) check(g.gust, 'gust', `Böen ${where} bis ${Math.round(g.gust)} km/h`);
+      if (g.gust != null && g.wind) check(g.gust - g.wind.speed, 'spread', `Böig ${where}: Böen ${Math.round(g.gust - g.wind.speed)} km/h über dem Wind`);
+      if (g.atStart && profile && profile.gust != null && profile.gust > (g.gust || 0) + 5) check(profile.gust, 'gust', `Böen im Routengebiet bis ${Math.round(profile.gust)} km/h`);
+    }
+    if (wind && base != null) {
+      const top = Logic.maxWind(profile, base, base + height);
+      check(top.speed, 'alt', `Höhenwind bis ${height} m: ${Math.round(top.speed)} km/h`);
+    }
+    const sh = profile && Logic.shear(profile, limits);
+    if (sh) add('warn', sh.from != null ? `Scherwind: Der Wind dreht bis ${sh.z} m über Grund von ${dirName(sh.from)} auf ${dirName(sh.to)}.`
+      : `Scherwind: am Boden ${Math.round(sh.ground)} km/h, in ${sh.z} m über Grund schon ${Math.round(sh.speed)} km/h.`);
+    const thermal = wx && wx.thermal ? Logic.thermalAt(wx.thermal, departure()) : null;
+    const level = thermal ? Logic.thermLevel(thermal.w, limits.therm) : 0;
+    if (level) add(level === 2 ? 'bad' : 'warn', `Thermik etwa ${num(thermal.w)} m/s (deine Grenze: ${num(limits.therm[level - 1])} m/s).`);
   }
 
   const CALM = ['ruhig', 'mäßig', 'unruhig'];
@@ -742,7 +766,7 @@
     // Ohne Geländedaten (abgeschaltet) zählt nur der Startplatz
     const top = !useTerrain ? base : terrain ? terrain.reduce((m, p) => Math.max(m, p.elev), base) : null;
     const floor = top != null ? top + SUGGEST : undefined;
-    const r = Logic.compareHeights({ pts: all, profile, startElev: base, airspeed: w.closed, thermal, floor });
+    const r = Logic.compareHeights({ pts: all, profile, startElev: base, airspeed: w.closed, thermal, therm: limits.therm, floor });
     const has = all.length > 1;
     const card = (title, row, info) => el('div', { class: 'card opt' },
       el('div', {}, el('small', {}, title), el('b', {}, `${Math.round(row.amsl)} m AMSL`), el('small', {}, `${row.agl} m über Start, ${info}`)),
@@ -869,6 +893,42 @@
     render();
   }
 
+  // Eingabefelder für die Warngrenzen; gespeichert wird nur eine sinnvolle Eingabe
+  function limitFields() {
+    const box = el('div', { class: 'limits' }), status = el('p', { class: 'sub', role: 'status' });
+    const input = (value, label, apply) => el('input', { class: 'text', type: 'number', min: '0', step: 'any', inputmode: 'decimal', value: String(value), 'aria-label': label,
+      onchange: e => {
+        const v = e.target.value === '' ? NaN : +e.target.value;
+        const next = v > 0 && apply(v);
+        if (!next) {
+          e.target.value = String(value);
+          status.textContent = 'Nicht übernommen: Bitte eine Zahl über 0. Der rechte Wert darf nicht kleiner sein als der linke.';
+          return;
+        }
+        value = v;
+        limits = next;
+        status.textContent = '';
+        store.set('limits', limits);
+        render();
+      } });
+    const pair = (key, label, heads) => [el('span', {}, label), ...[0, 1].map(i => input(limits[key][i], `${label}: ${heads[i]}`, v => {
+      const values = limits[key].slice();
+      values[i] = v;
+      return values[0] <= values[1] && { ...limits, [key]: values };
+    }))];
+    const single = (key, label) => [el('span', {}, label), input(limits[key], label, v => ({ ...limits, [key]: v })), el('span', {})];
+    const head = (a, b, c) => [el('small', {}, a), el('small', {}, b), el('small', {}, c)];
+    box.append(
+      ...head('Wind in km/h', 'grün bis', 'gelb bis'),
+      ...pair('ground', 'Bodenwind', ['grün bis', 'gelb bis']), ...pair('gust', 'Böen', ['grün bis', 'gelb bis']),
+      ...pair('spread', 'Böigkeit', ['grün bis', 'gelb bis']), ...pair('alt', 'Höhenwind', ['grün bis', 'gelb bis']),
+      ...head('Thermik in m/s', 'gelb ab', 'rot ab'), ...pair('therm', 'Steigen', ['gelb ab', 'rot ab']),
+      ...head('Scherwind', 'warnen ab', ''),
+      ...single('shear150', 'Zunahme bis 150 m, km/h'), ...single('shear300', 'Zunahme bis 300 m, km/h'), ...single('turn', 'Drehung, Grad'));
+    return [el('p', { class: 'sub' }, 'Gelbe und rote Hinweise richten sich nach deinen Werten. Sie gelten für alle Schirme. Böigkeit ist Böen minus Wind.'), box, status,
+      el('div', { class: 'buttons' }, el('button', { class: 'btn small', onclick: () => { limits = { ...Logic.LIMITS }; store.set('limits', {}); render(); settings(); } }, 'Standardwerte'))];
+  }
+
   function settings() {
     const favList = el('div', { class: 'list' }, favs.map(f => el('div', { class: 'item' },
       el('span', {}, f.title || f.name, el('small', {}, `${f.lat.toFixed(4)}, ${f.lon.toFixed(4)}`)),
@@ -904,6 +964,8 @@
         el('button', { class: 'btn small', onclick: () => wingForm(w) }, 'Ändern')))),
       el('div', { class: 'buttons' }, el('button', { class: 'btn small', onclick: () => wingForm() }, '+ Motorschirm')),
       lr,
+      el('h3', {}, 'Warngrenzen'),
+      limitFields(),
       el('h3', {}, 'Wettermodell'),
       el('label', { class: 'field' }, 'Für Wind und Böen', modelSelect),
       modelNote,

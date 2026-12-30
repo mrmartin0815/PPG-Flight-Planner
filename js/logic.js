@@ -262,21 +262,50 @@
 
   const calmClass = score => score < 10 ? 0 : score < 20 ? 1 : 2; // ruhig, mäßig, unruhig
 
-  // Spürbare Thermik ist nie "ruhig": ab 1 m/s mindestens mäßig, ab 2 m/s unruhig
-  function calmLevel(score, thermal, amsl) {
-    const floor = !thermal || amsl >= thermal.top ? 0 : thermal.w >= 2 ? 2 : thermal.w >= 1 ? 1 : 0;
+  // ---------- Warngrenzen ----------
+  // Standardwerte wie in der Vorlage "Flugwetter": Wind in km/h [grün bis, gelb bis], Thermik in m/s [gelb ab, rot ab],
+  // Scherwind = Zunahme vom Boden bis 150 m und bis 300 m, Drehung in Grad
+  const LIMITS = { ground: [12, 15], gust: [17, 20], spread: [8, 10], alt: [20, 25], therm: [1.4, 2], shear150: 15, shear300: 20, turn: 60 };
+  // Stufe eines Windwerts: 0 = grün, 1 = gelb, 2 = rot
+  const windLevel = (v, [green, yellow]) => v <= green ? 0 : v <= yellow ? 1 : 2;
+  const thermLevel = (w, [yellow, red]) => w >= red ? 2 : w >= yellow ? 1 : 0;
+
+  // Stärkster Wind zwischen Startplatz und Flughöhe
+  function maxWind(profile, from, to) {
+    let best = windAt(profile, to);
+    for (let z = from + 10; z < to; z += 25) { const w = windAt(profile, z); if (w.speed > best.speed) best = w; }
+    return best;
+  }
+
+  // Scherwind: starke Zunahme oder Drehung vom Boden bis 300 m über Grund
+  function shear(profile, lim = LIMITS) {
+    if (!profile.surface) return null;
+    const ground = fromVec(profile.surface);
+    let best = null;
+    for (const z of [80, 120, 150, 200, 300]) {
+      const w = windAt(profile, profile.ground + z), up = w.speed - ground.speed;
+      if (up >= (z <= 150 ? lim.shear150 : lim.shear300) && (!best || w.speed > best.speed + 2)) best = { z, speed: w.speed, ground: ground.speed };
+    }
+    if (best) return best;
+    const w = windAt(profile, profile.ground + 150), turn = Math.abs((w.dir - ground.dir + 540) % 360 - 180);
+    return turn >= lim.turn && ground.speed >= 8 && w.speed >= 8 ? { z: 150, speed: w.speed, ground: ground.speed, from: ground.dir, to: w.dir } : null;
+  }
+
+  // Spürbare Thermik ist nie "ruhig": ab der Gelb-Grenze mindestens mäßig, ab der Rot-Grenze unruhig
+  function calmLevel(score, thermal, amsl, therm = LIMITS.therm) {
+    const floor = !thermal || amsl >= thermal.top ? 0 : thermLevel(thermal.w, therm);
     return Math.max(calmClass(score), floor);
   }
 
   // Alle Höhen durchrechnen und die schnellste und die ruhigste wählen.
   // floor = tiefste vorschlagbare Höhe über Meer (Gelände plus Sicherheitsabstand)
   function compareHeights(opts) {
-    const { pts, profile, startElev, airspeed, thermal, floor = -Infinity, min = 100, max = 1000, step = 50 } = opts;
+    const { pts, profile, startElev, airspeed, thermal, therm, floor = -Infinity, min = 100, max = 1000, step = 50 } = opts;
     const rows = [];
     for (let agl = min; agl <= max; agl += step) {
       const amsl = startElev + agl, r = roughness(profile, startElev, agl, thermal);
       rows.push({ agl, amsl, wind: r.wind, hours: pts.length > 1 ? flight(pts, airspeed, r.wind).hours : null, rough: r.score,
-        calm: calmLevel(r.score, thermal, amsl), low: amsl < floor, unsure: windUnsure(profile, amsl) });
+        calm: calmLevel(r.score, thermal, amsl, therm), low: amsl < floor, unsure: windUnsure(profile, amsl) });
     }
     const usable = rows.filter(r => !r.low && !r.unsure);
     const flyable = usable.filter(r => r.hours != null);
@@ -413,7 +442,7 @@
 
   const api = {
     distance, bearing, routePoints, legs, totalDistance, samplePath, center,
-    toVec, fromVec, profileAt, surfaceAt, windAt, windUnsure, PRESSURE, NEAR, tilePixel, terrarium, surfaceHeight, peaks, loadError, sunTimes, calmLevel,
+    toVec, fromVec, profileAt, surfaceAt, windAt, windUnsure, PRESSURE, NEAR, tilePixel, terrarium, surfaceHeight, peaks, loadError, sunTimes, calmLevel, LIMITS, windLevel, thermLevel, maxWind, shear,
     groundSpeed, tailwind, flight, fuel, thermalStrength, thermalAt, roughness, calmClass, compareHeights,
     fold, parseCoords, searchFields, named, toXctsk, toGpx, toKml, toCup, cupAngle
   };
