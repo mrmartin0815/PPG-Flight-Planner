@@ -449,27 +449,6 @@
     } catch { return null; }
   }
 
-  // ---------- Bild zum Teilen ----------
-  // Ausschnitt so wählen, dass die Route das Bild füllt: Das Format folgt der Route (in Grenzen), der Maßstab ist stufenlos.
-  // Unten bleibt ein Streifen für Beschriftung und Quellenangabe frei. Maße in Punkten; z = Kachelstufe, f = deren Vergrößerung.
-  const PICTURE = { width: 420, pad: 20, strip: 68, minRatio: 0.7, maxRatio: 1.25, maxZoom: 15 };
-  function pictureFrame(points) {
-    const { width, pad, strip, minRatio, maxRatio, maxZoom } = PICTURE;
-    const xy = points.map(p => {
-      const sin = Math.sin(p.lat * RAD);
-      return [(p.lon + 180) / 360 * 256, (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * 256];
-    });
-    const xs = xy.map(p => p[0]), ys = xy.map(p => p[1]);
-    const bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys), inner = width - 2 * pad;
-    const height = Math.round(Math.min(maxRatio * width, Math.max(minRatio * width, (bw ? inner * bh / bw : maxRatio * width) + pad + strip)));
-    const scale = Math.min(2 ** maxZoom, bw ? inner / bw : Infinity, bh ? (height - pad - strip) / bh : Infinity);
-    const z = Math.max(0, Math.floor(Math.log2(scale))), f = scale / 2 ** z, n = 2 ** z;
-    // linke obere Ecke in Kachelpunkten der Stufe z
-    const left = (Math.min(...xs) + Math.max(...xs)) / 2 * n - width / 2 / f;
-    const top = (Math.min(...ys) + Math.max(...ys)) / 2 * n - (pad + height - strip) / 2 / f;
-    return { width, height, z, f, left, top, at: xy.map(([x, y]) => [(x * n - left) * f, (y * n - top) * f]) };
-  }
-
   // XCTrack-Aufgabe, Version 1
   function toXctsk(wps) {
     return JSON.stringify({
@@ -521,7 +500,7 @@
     distance, bearing, routePoints, legs, totalDistance, samplePath, center,
     toVec, fromVec, profileAt, surfaceAt, windAt, windUnsure, PRESSURE, NEAR, tilePixel, terrarium, surfaceHeight, peaks, loadError, sunTimes, calmLevel, LIMITS, windLevel, thermLevel, maxWind, shear,
     groundSpeed, range, tailwind, flight, fuel, thermalStrength, thermalAt, roughness, calmClass, compareHeights,
-    fold, parseCoords, searchFields, named, encodeShare, decodeShare, pictureFrame, toXctsk, toGpx, toKml, toCup, cupAngle
+    fold, parseCoords, searchFields, named, encodeShare, decodeShare, toXctsk, toGpx, toKml, toCup, cupAngle
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
