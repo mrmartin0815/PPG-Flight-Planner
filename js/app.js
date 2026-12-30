@@ -265,27 +265,38 @@
   });
 
   // ---------- Abflugzeit ----------
-  function fillDeparture() {
-    const soon = new Date(Date.now() + 3600e3);
-    soon.setMinutes(0, 0, 0);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const day = $('#day');
-    // forecast_days zählt in UTC, der letzte Tag wäre nur teilweise vorhanden
-    for (let i = 0; i < Data.DAYS - 1; i++) {
-      const d = new Date(today);
-      d.setDate(d.getDate() + i);
-      const label = i === 0 ? 'Heute' : i === 1 ? 'Morgen' : d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
-      day.append(el('option', { value: String(d.getTime()) }, label));
-      if (d.toDateString() === soon.toDateString()) day.value = String(d.getTime());
+  const midnight = ms => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const pad = n => String(n).padStart(2, '0');
+
+  // Tag und Uhrzeit in die Felder schreiben; die Tagesliste beginnt immer mit heute
+  function showDeparture(ms) {
+    const today = midnight(Date.now()), day = $('#day');
+    if (!day.options.length || Number(day.options[0].value) !== today) {
+      day.replaceChildren();
+      // forecast_days zählt in UTC, der letzte Tag wäre nur teilweise vorhanden
+      for (let i = 0; i < Data.DAYS - 1; i++) {
+        const d = new Date(today);
+        d.setDate(d.getDate() + i);
+        const label = i === 0 ? 'Heute' : i === 1 ? 'Morgen' : d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
+        day.append(el('option', { value: String(d.getTime()) }, label));
+      }
     }
-    $('#time').value = String(soon.getHours()).padStart(2, '0') + ':00';
+    day.value = String(midnight(ms));
+    const t = new Date(ms);
+    $('#time').value = pad(t.getHours()) + ':' + pad(t.getMinutes());
   }
   function departure() {
     const d = new Date(Number($('#day').value));
     const [h, m] = ($('#time').value || '12:00').split(':').map(Number);
     d.setHours(h, m, 0, 0);
     return d.getTime();
+  }
+  const thisMinute = () => Math.floor(Date.now() / 60e3) * 60e3;
+  // Ein Abflug in der Vergangenheit wird zu "jetzt"; gibt zurück, ob korrigiert wurde
+  function keepFuture() {
+    const chosen = departure();
+    showDeparture(Math.max(chosen, thisMinute()));
+    return chosen < thisMinute();
   }
 
   // ---------- Wetter und Gelände ----------
@@ -741,8 +752,14 @@
   $('#btn-clear').addEventListener('click', () => { map.closePopup(); clearRoute(); });
   $('#wing').addEventListener('change', e => { wingId = e.target.value; store.set('wingId', wingId); render(); });
   $('#height').addEventListener('input', e => setHeight(+e.target.value));
-  $('#day').addEventListener('change', render);
-  $('#time').addEventListener('change', render);
+  const timeChanged = () => { keepFuture(); render(); };
+  $('#day').addEventListener('change', timeChanged);
+  // erst beim Verlassen prüfen, sonst springt das Feld schon während des Tippens
+  $('#time').addEventListener('change', () => { if (document.activeElement !== $('#time')) keepFuture(); render(); });
+  $('#time').addEventListener('blur', timeChanged);
+  $('#btn-now').addEventListener('click', () => { showDeparture(thisMinute()); render(); });
+  // Verstreicht die gewählte Zeit, rückt sie mit der Uhr weiter
+  setInterval(() => { if (document.activeElement !== $('#time') && keepFuture()) render(); }, 20e3);
   document.addEventListener('keydown', e => {
     if (dlg.open || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) {
       if (e.key === 'Escape') $('#results').hidden = true;
@@ -752,14 +769,18 @@
     else if ((e.key === 'Delete' || e.key === 'Backspace') && selected != null) { e.preventDefault(); const i = selected; map.closePopup(); removePoint(i); }
     else if (e.key === 'Escape') { map.closePopup(); $('#results').hidden = true; if (tapHandler) { tapHandler = null; render(); } }
   });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && route.start) loadEnvironment(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    if (keepFuture()) render();
+    if (route.start) loadEnvironment();
+  });
   // Leaflet soll Antippen auf den Bedienelementen nicht als Kartenklick werten
   for (const id of ['#top', '#sheet']) { L.DomEvent.disableClickPropagation($(id)); L.DomEvent.disableScrollPropagation($(id)); }
 
   // ---------- Start ----------
   setLayer(store.get('layer', 'map'));
   fillWings();
-  fillDeparture();
+  showDeparture((Math.floor(Date.now() / 3600e3) + 1) * 3600e3); // Vorschlag: nächste volle Stunde
   drawFavs();
   drawRoute();
   update();
