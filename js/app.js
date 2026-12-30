@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.57'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.58'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -634,7 +634,8 @@
       }
     }
     text.replaceChildren(...(missing ? [el('div', {}, missing)] : rows));
-    note.textContent = missing ? '' : (nilWind ? 'Ohne Wind gerechnet (Nullwind). ' : (Logic.windUnsure(profile, base + height) ? 'Wind in dieser Höhe unsicher. ' : '')
+    const even = rangeBack && !nilWind && wind?.speed > 0 && rangeArea.length ? 'Rücken- und Gegenwind gleichen sich teilweise aus, deshalb liegt der Start in der Mitte. ' : '';
+    note.textContent = missing ? '' : even + (nilWind ? 'Ohne Wind gerechnet (Nullwind). ' : (Logic.windUnsure(profile, base + height) ? 'Wind in dieser Höhe unsicher. ' : '')
       + `Schätzung mit einem Wind für das ganze Gebiet: ${fmtHeight(base + height)} AMSL zur Abflugzeit. `)
       + 'Reserve abgezogen, geplante Route nicht. Ohne Gelände und Lufträume.';
   }
