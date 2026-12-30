@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.22'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.23'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -30,6 +30,7 @@
   let routes = store.get('routes', []);
   let route = store.get('current', { start: null, points: [], closed: false });
   let height = store.get('height', 300);
+  let useTerrain = store.get('terrain', true); // aus: nur die Höhe des Startplatzes laden
   let model = store.get('model', 'icon_seamless');
   if (!Data.MODELS[model]) model = 'icon_seamless';
   let fields = [];
@@ -452,12 +453,12 @@
     if (here !== startKey) { startKey = here; startWx = null; }
     Data.surface(all[0], model).then(f => { if (here === startKey) { startWx = f; render(); } }, () => { });
     // Alle 50 m ein Punkt: Die Kacheln kosten je Punkt nichts
-    const samples = Logic.samplePath(all, 6000, 50);
+    const samples = useTerrain ? Logic.samplePath(all, 6000, 50) : [];
     try {
       const hs = await Data.elevations([all[0], ...samples]);
       if (seq !== routeSeq) return;
       startElev = hs[0];
-      terrain = samples.map((s, i) => ({ ...s, elev: hs[i + 1] }));
+      terrain = useTerrain ? samples.map((s, i) => ({ ...s, elev: hs[i + 1] })) : null;
       groundState = 'ok';
     } catch {
       if (seq !== routeSeq) return;
@@ -687,9 +688,9 @@
       else if (f.state === 'reserve') add('warn', `Reserve wird angegriffen (${label}): Nach der Landung bleiben ${num(f.left)} L.`);
     }
     if (groundState === 'error') {
-      list.push(el('div', { class: 'note bad' }, 'Geländehöhe nicht verfügbar: Der Abstand zum Boden ist nicht geprüft. ',
+      list.push(el('div', { class: 'note bad' }, useTerrain ? 'Geländehöhe nicht verfügbar: Der Abstand zum Boden ist nicht geprüft. ' : 'Höhe des Startplatzes nicht verfügbar. ',
         el('button', { class: 'btn small', onclick: () => { loadEnvironment(); render(); } }, 'Erneut versuchen')));
-    } else if (groundState === 'loading') add('warn', 'Gelände wird geprüft …');
+    } else if (groundState === 'loading' && useTerrain) add('warn', 'Gelände wird geprüft …');
     // Kleinster Abstand zum Gelände als reine Zahl; gewarnt wird erst ab Bodenhöhe
     let clearance = '';
     if (terrain && base != null) {
@@ -698,7 +699,7 @@
       if (gap <= 0) add('bad', `Das Gelände erreicht deine Flughöhe: ${Math.round(worst.elev)} m AMSL${where}.`);
       else clearance = `Kleinster Abstand zum Gelände: ${gap} m${where} (Gelände ${Math.round(worst.elev)} m AMSL).`;
     }
-    $('#clearance').textContent = clearance;
+    $('#clearance').textContent = !useTerrain && route.start ? 'Gelände entlang der Route nicht geprüft (in den Einstellungen ausgeschaltet).' : clearance;
     if (profile && base != null && Logic.windUnsure(profile, base + height)) add('warn', 'Wind in dieser Höhe unsicher: Die Mitte des Routengebiets liegt höher als deine Flughöhe.');
     if (route.start) {
       const s = sunAtStart(), dep = departure(), end = landing(all, fc, fo, w);
@@ -729,7 +730,8 @@
     if ($('#heights').hidden) return;
     const thermal = wx.thermal ? Logic.thermalAt(wx.thermal, departure()) : null;
     // Vorschläge nur mit geprüftem Gelände und nur mit genug Abstand zum höchsten Punkt
-    const top = terrain ? terrain.reduce((m, p) => Math.max(m, p.elev), base) : null;
+    // Ohne Geländedaten (abgeschaltet) zählt nur der Startplatz
+    const top = !useTerrain ? base : terrain ? terrain.reduce((m, p) => Math.max(m, p.elev), base) : null;
     const floor = top != null ? top + SUGGEST : undefined;
     const r = Logic.compareHeights({ pts: all, profile, startElev: base, airspeed: w.closed, thermal, floor });
     const has = all.length > 1;
@@ -744,7 +746,8 @@
     if (top != null && r.calmest) box.append(card('Ruhigste Luft (Beta, Schätzung)', r.calmest, `${CALM[r.calmest.calm]}, ${windText(r.calmest)}` + (has ? `, ${dur(r.calmest.hours)}` : '')));
     box.append(el('p', { class: 'sub', style: 'margin:-2px 4px 10px' },
       thermal && thermal.w > 0.5 ? `Thermik bis etwa ${Math.round(thermal.blh)} m über Grund (GFS). ` : '',
-      top != null ? `Vorschläge ab ${Math.ceil(floor)} m AMSL (${SUGGEST} m über dem höchsten Gelände der Route). ` : '',
+      top == null ? '' : useTerrain ? `Vorschläge ab ${Math.ceil(floor)} m AMSL (${SUGGEST} m über dem höchsten Gelände der Route). `
+        : `Vorschläge ab ${SUGGEST} m über dem Abflugort. Das Gelände entlang der Route ist nicht berücksichtigt. `,
       '„Ruhig“ ist eine Faustformel aus Windstärke, Windscherung, Bodenböen und Thermik.'));
 
     table.append(el('table', {},
@@ -892,6 +895,9 @@
       el('h3', {}, 'Wettermodell'),
       el('label', { class: 'field' }, 'Für Wind und Böen', modelSelect),
       modelNote,
+      el('h3', {}, 'Gelände'),
+      el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: useTerrain, onchange: e => { useTerrain = e.target.checked; store.set('terrain', useTerrain); update(); } }), 'Gelände entlang der Route laden'),
+      el('p', { class: 'sub' }, 'Aus: Es wird nur die Höhe des Abflugorts geladen. Höhenprofil, Geländeabstand und Geländewarnung entfallen.'),
       el('h3', {}, 'Flugplätze auf der Karte'),
       Object.entries(TYPES).map(([k, label]) => el('label', { class: 'check' },
         el('input', { type: 'checkbox', checked: types.includes(k), onchange: e => { types = e.target.checked ? [...types, k] : types.filter(t => t !== k); store.set('types', types); drawFields(); } }), label)),
