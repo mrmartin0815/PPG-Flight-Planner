@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.29'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.30'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -1200,7 +1200,7 @@
   // Verstreicht die gewählte Zeit, rückt sie mit der Uhr weiter
   setInterval(() => { if (document.activeElement !== $('#time') && document.activeElement !== $('#time-list') && keepFuture()) render(); }, 20e3);
   document.addEventListener('keydown', e => {
-    if (dlg.open || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) {
+    if (dlg.open || consent.open || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) {
       if (e.key === 'Escape') $('#results').hidden = true;
       return;
     }
@@ -1215,6 +1215,18 @@
   });
   // Leaflet soll Antippen auf den Bedienelementen nicht als Kartenklick werten
   for (const id of ['#top', '#sheet']) { L.DomEvent.disableClickPropagation($(id)); L.DomEvent.disableScrollPropagation($(id)); }
+
+  // ---------- Hinweis beim ersten Start ----------
+  // Erst erhöhen, wenn sich der Text wesentlich ändert: Dann muss neu bestätigt werden
+  const CONSENT = 1;
+  const consent = $('#consent');
+  if (store.get('consent', 0) < CONSENT) {
+    consent.addEventListener('cancel', e => e.preventDefault()); // Esc schließt nicht
+    // Manche Browser schließen beim zweiten Esc trotzdem: dann wieder öffnen
+    consent.addEventListener('close', () => { if (consent.dataset.ok !== '1') consent.showModal(); });
+    $('#consent-ok').addEventListener('click', () => { consent.dataset.ok = '1'; store.set('consent', CONSENT); consent.close(); });
+    consent.showModal();
+  }
 
   // ---------- Start ----------
   $('#version').textContent = `Version ${VERSION} ↻`;

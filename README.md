@@ -8,6 +8,7 @@ Routenplanung für Paramotorflüge: eine PWA in reinem HTML, CSS und JavaScript,
 - Route per Touch oder Maus: Punkte setzen, verschieben, löschen, dazwischen einfügen, zurück zum Start
 - Flugzeit mit Trimmer langsam und schnell, Gegen- und Rückenwind je Abschnitt
 - Höhenprofil: Gelände und Flughöhe entlang der Route
+- Beim ersten Start ein Hinweis zur Eigenverantwortung, der bestätigt werden muss
 - Umschalter „Nullwind“: Route ohne Wetterdaten und Datum berechnen
 - Abflugtag und -zeit, Höhenvergleich mit kürzester Flugzeit und ruhigster Luft
 - Benzinbedarf mit Reserve, Warnung bei zu wenig Sprit oder wenn das Gelände die Flughöhe erreicht; einstellbare Grenzen für Bodenwind, Böen, Höhenwind, Scherung und Thermik
