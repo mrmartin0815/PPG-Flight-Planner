@@ -181,13 +181,13 @@
       const a = all[i], b = all[i + 1];
       // breite unsichtbare Linie: Antippen fügt an dieser Stelle einen Punkt ein
       L.polyline([[a.lat, a.lon], [b.lat, b.lon]], { weight: 24, opacity: 0, bubblingMouseEvents: false })
-        .on('click', e => insertPoint(i, { lat: e.latlng.lat, lon: e.latlng.lng })).addTo(routeLayer);
+        .on('click', e => tap(e, () => insertPoint(i, { lat: e.latlng.lat, lon: e.latlng.lng }))).addTo(routeLayer);
       const pa = map.latLngToLayerPoint([a.lat, a.lon]), pb = map.latLngToLayerPoint([b.lat, b.lon]);
       if (pa.distanceTo(pb) > 80) {
         const mid = map.layerPointToLatLng(pa.add(pb).divideBy(2));
-        const h = L.marker(mid, { icon: icon('mid-handle', '', 34), draggable: true, keyboard: false, title: 'Punkt einfügen' }).addTo(routeLayer);
-        h.on('click', () => insertPoint(i, { lat: mid.lat, lon: mid.lng }));
-        h.on('dragend', () => { const q = h.getLatLng(); insertPoint(i, { lat: q.lat, lon: q.lng }); });
+        // nicht ziehbar: wer hier zieht, will meist die Karte verschieben
+        L.marker(mid, { icon: icon('mid-handle', '', 34), keyboard: false, title: 'Punkt einfügen' }).addTo(routeLayer)
+          .on('click', () => insertPoint(i, { lat: mid.lat, lon: mid.lng }));
       }
     }
     route.points.forEach((p, i) => {
@@ -225,18 +225,37 @@
 
   const clearRoute = () => edit(() => { route = { start: null, points: [], closed: false }; });
 
+  // Ungewollte Punkte vermeiden: Ein Klick, der nur das Nachgleiten der Karte anhält, zählt nicht,
+  // und ein Punkt entsteht erst, wenn kein zweiter Klick folgt (Doppelklick zoomt nur).
+  let movedAt = 0, stoppedGlide = false, pending = null;
+  map.on('move', () => { movedAt = performance.now(); });
+  map.getContainer().addEventListener('pointerdown', () => { stoppedGlide = performance.now() - movedAt < 100; }, true);
+  function tap(e, action) {
+    if (stoppedGlide) return;
+    const at = e.containerPoint;
+    if (pending) {
+      clearTimeout(pending.timer);
+      const second = pending.at.distanceTo(at) < 20;
+      if (!second) pending.action();
+      pending = null;
+      if (second) return;
+    }
+    pending = { at, action, timer: setTimeout(() => { pending = null; action(); }, 300) };
+  }
+
   let tapHandler = null; // z. B. Favorit auf der Karte markieren
   let popupWasOpen = false;
   map.on('preclick', () => { popupWasOpen = !!document.querySelector('.leaflet-popup'); });
   map.on('click', e => {
     $('#results').hidden = true;
     $('#q').blur();
-    if (popupWasOpen) return; // erstes Antippen schließt nur das Popup
+    if (popupWasOpen || stoppedGlide) return; // erstes Antippen schließt nur das Popup
     const p = { lat: e.latlng.lat, lon: e.latlng.wrap().lng };
     if (tapHandler) { const h = tapHandler; tapHandler = null; update(); h(p); return; }
-    if (!route.start) setStart(p);
-    else if (route.closed) edit(() => { route.points.push(p); }); // neuer Punkt vor dem Rückweg
-    else addPoint(p);
+    tap(e, () => {
+      if (!route.start) setStart(p);
+      else addPoint(p); // bei geschlossener Route liegt er vor dem Rückweg
+    });
   });
   map.on('zoomend', drawRoute);
   map.on('moveend', () => {
@@ -689,6 +708,32 @@
   $('#q').addEventListener('focus', showResults);
   $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { const first = $('#results button'); if (first) first.click(); } });
   $('#summary').addEventListener('click', () => setSheet(!$('#sheet').classList.contains('open')));
+
+  // Unteren Bereich mit Wischgeste hoch- und herunterziehen (nur im schmalen Layout sichtbar wirksam)
+  let swipe = null, swiped = false;
+  for (const part of [$('#summary'), $('#actions')]) {
+    part.addEventListener('pointerdown', e => { swipe = { y: e.clientY, id: e.pointerId }; swiped = false; });
+    part.addEventListener('pointermove', e => {
+      if (!swipe || e.pointerId !== swipe.id || swiped || innerWidth >= 820) return;
+      const dy = e.clientY - swipe.y;
+      if (Math.abs(dy) > 30) { swiped = true; setSheet(dy < 0); }
+    });
+    part.addEventListener('pointerup', () => { swipe = null; });
+    part.addEventListener('pointercancel', () => { swipe = null; });
+  }
+  // Wischen soll nicht zusätzlich als Antippen eines Knopfs zählen
+  $('#sheet').addEventListener('click', e => { if (swiped) { swiped = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  // Im geöffneten Bereich: ganz oben angekommen, schließt Wischen nach unten
+  let pull = null;
+  $('#body').addEventListener('touchstart', e => {
+    pull = $('#body').scrollTop <= 0 && e.target.type !== 'range' ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+  }, { passive: true });
+  $('#body').addEventListener('touchend', e => {
+    if (!pull || innerWidth >= 820) return;
+    const dy = e.changedTouches[0].clientY - pull.y, dx = e.changedTouches[0].clientX - pull.x;
+    pull = null;
+    if (dy > 70 && dy > 2 * Math.abs(dx) && $('#body').scrollTop <= 0) setSheet(false);
+  }, { passive: true });
   $('#btn-close').addEventListener('click', () => { map.closePopup(); edit(() => { route.closed = !route.closed; }); });
   $('#btn-undo').addEventListener('click', undo);
   $('#btn-export').addEventListener('click', exportDialog);
