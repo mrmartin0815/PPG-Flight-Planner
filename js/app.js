@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.6'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.7'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -419,10 +419,13 @@
     $('#k-dist').textContent = has ? km(Logic.totalDistance(all)) : '–';
     $('#k-closed').textContent = fc ? dur(fc.hours) : '–';
     $('#k-open').textContent = fo ? dur(fo.hours) : '–';
-    $('#k-fuel').textContent = fuelC ? num(fuelC.used) + ' L' : '–';
+    // Geht es nur mit offenem Trimmer, gilt oben dessen Verbrauch
+    const fuelTop = fuelC || fuelO;
+    $('#k-fuel').textContent = fuelTop ? num(fuelTop.used) + ' L' : '–';
+    $('#k-fuel-label').textContent = !fuelC && fuelO ? 'Benzin (offen)' : 'Benzin';
     $('#k-closed').classList.toggle('warn', !!fc && fc.hours == null);
     $('#k-open').classList.toggle('warn', !!fo && fo.hours == null);
-    $('#k-fuel').classList.toggle('warn', !!fuelC && fuelC.state !== undefined && fuelC.state !== 'ok');
+    $('#k-fuel').classList.toggle('warn', !!fuelTop && fuelTop.state !== undefined && fuelTop.state !== 'ok');
 
     $('#height').value = height;
     $('#height-v').textContent = `${height} m` + (base != null ? ` = ${Math.round(base + height)} m AMSL` : '');
