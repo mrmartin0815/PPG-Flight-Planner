@@ -162,7 +162,7 @@
       <li>Liegt deine Flughöhe unter dem Boden in der Mitte des Gebiets, steht dort „Wind unsicher“. Solche Höhen werden nicht vorgeschlagen.</li>
       <li>Fehlen Winddaten, rechnet die App ohne Wind und sagt das in der Leiste unten.</li>
       <li>Das Wettermodell wählst du in den Einstellungen: DWD ICON (Standard), ECMWF IFS, Météo-France, NOAA GFS oder UK Met Office. Die Modelle können deutlich voneinander abweichen.</li>
-      <li>ECMWF liefert weniger Höhenstufen, dazwischen wird gemittelt. Météo-France reicht nur etwa 4 Tage.</li>
+      <li>ECMWF liefert weniger Höhenstufen, dazwischen wird gemittelt. Météo-France reicht nur etwa 4 Tage. UK Met Office liefert den Wind in 80, 120 und 180 m nur für etwa 64 Stunden: Danach mittelt die App vom Boden bis zur nächsten Druckstufe, was meist etwas zu viel Wind ergibt.</li>
       <li>Der Wind wird zwischen den vollen Stunden und zwischen den Höhenstufen gemittelt. Bei Böen zählt der höhere der beiden Stundenwerte.</li>
       <li>Für jeden Abschnitt rechnet die App aus seinem Kurs Gegen-, Rücken- und Seitenwind. Du hältst dabei gegen den Seitenwind vor.</li>
       <li><b>Trimmer langsam</b> und <b>Trimmer schnell</b> sind die beiden Geschwindigkeiten deines Motorschirms aus den Einstellungen.</li>
@@ -189,7 +189,7 @@
     <summary>Flughöhe und ruhige Luft</summary>
     <ul>
       <li>Die geplante Höhe (100 bis 1000 m) zählt <b>über dem Startplatz</b>. AMSL ist die Höhe über dem Meer.</li>
-      <li>In den Einstellungen kannst du das <b>Gelände entlang der Route</b> abschalten. Dann wird nur die Höhe des Abflugorts geladen: ohne Höhenprofil, Geländeabstand und Geländewarnung, Vorschläge ab 100 m über dem Abflugort.</li>
+      <li>In den Einstellungen kannst du das <b>Gelände entlang der Route</b> abschalten. Dann wird nur die Höhe des Abflugorts geladen, von Open-Meteo zusammen mit dem Wind: ohne Höhenprofil, Geländeabstand und Geländewarnung, Vorschläge ab 100 m über dem Abflugort.</li>
       <li>Die App rechnet mit dieser Höhe über dem Meer auf der ganzen Route. Die Höhe <b>über Grund</b> ändert sich deshalb mit dem Gelände.</li>
       <li>Das <b>Höhenprofil</b> zeigt Gelände und Flughöhe entlang der Route. Tippe hinein oder fahre mit der Maus darüber, um an einer Stelle den Abstand abzulesen. Die Stelle erscheint auch auf der Karte.</li>
       <li><b>Vorschläge</b> gibt es nur für Höhen, die mindestens 100 m über dem höchsten Gelände der Route liegen. Mindestflughöhen sind je Land verschieden: Die App prüft sie nicht, die Entscheidung liegt bei dir. Ohne Geländedaten gibt es keinen Vorschlag.</li>
@@ -201,6 +201,7 @@
       <li>Gesucht wird ab 150 m über Start und mit mindestens 100 m Abstand zum Gelände.</li>
       <li>Bewertet werden Windstärke, Windunterschied zwischen 100 m darunter und darüber (Scherung), Böen am Boden (bis 600 m, nach oben abnehmend) und Thermik unterhalb ihrer Obergrenze (Modell NOAA GFS).</li>
       <li>Thermik ab 1 m/s Steigen gilt mindestens als mäßig, ab 2 m/s als unruhig.</li>
+      <li>Lässt sich die Thermik nicht laden, gibt es keinen Vorschlag „Ruhigste Luft“.</li>
       <li>Das Ergebnis heißt ruhig, mäßig oder unruhig. Die Gewichtung ist eine eigene Faustformel und nicht wissenschaftlich geprüft.</li>
       <li><b>Nicht erkannt</b> werden Turbulenzen durch Gelände (Lee, Rotoren), einzelne Thermikblasen, Schauer und Gewitter.</li>
     </ul>
@@ -221,7 +222,7 @@
       <li><b>Gelände:</b> Unter dem Höhenregler steht der kleinste Abstand zwischen geplanter Höhe und Boden. Gewarnt wird, wenn das Gelände deine Flughöhe erreicht. Geprüft wird etwa alle 50 m genau auf der Linie. Das Höhenmodell glättet Gipfel, und was neben der Linie liegt, zählt nicht. Lädt das Gelände nicht, sagt die App das.</li>
       <li><b>Wind:</b> mehr als 60 % deiner langsamen Geschwindigkeit in Flughöhe.</li>
       <li><b>Böen:</b> mehr als 25 km/h am Boden, am Startplatz oder in der Mitte des Routengebiets.</li>
-      <li><b>Tageslicht:</b> Gelb bei Abflug vor Sonnenaufgang oder Landung nach Sonnenuntergang, rot außerhalb der bürgerlichen Dämmerung (Nacht). Gerechnet für den Startplatz, mit der Uhrzeit deines Geräts. Auflagen deines Fluggeländes können enger sein.</li>
+      <li><b>Tageslicht:</b> Gelb bei Abflug vor Sonnenaufgang oder Landung nach Sonnenuntergang, rot außerhalb der bürgerlichen Dämmerung (Nacht). Gerechnet für den Startplatz, mit der Uhrzeit deines Geräts.</li>
     </ul>
     <h3>Das zeigt die App nicht</h3>
     <ul>
@@ -249,7 +250,7 @@
     <summary>Datenquellen und Datenschutz</summary>
     <ul>
       <li>Wind und Thermik: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0, frei für nicht-kommerzielle Nutzung). Wind vom gewählten Modell (DWD, ECMWF, Météo-France, NOAA, UK Met Office), Thermik von NOAA GFS.</li>
-      <li>Geländehöhe: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (Mapzen, bei AWS). Europa: erstellt mit Daten und Informationen von Copernicus, finanziert von der Europäischen Union (EU-DEM). Österreich: © offene Daten Österreichs, Digitales Geländemodell (DGM). Norwegen: © Kartverket. Großbritannien: © Environment Agency copyright and/or database right 2015. Weitere Gebiete: SRTM und GMTED2010 mit Dank an den U.S. Geological Survey, ETOPO1 von NOAA.</li>
+      <li>Geländehöhe: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (Mapzen, bei AWS); ist das Gelände in den Einstellungen abgeschaltet, kommt die Höhe des Abflugorts von Open-Meteo. Europa: erstellt mit Daten und Informationen von Copernicus, finanziert von der Europäischen Union (EU-DEM). Österreich: © offene Daten Österreichs, Digitales Geländemodell (DGM). Norwegen: © Kartverket. Großbritannien: © Environment Agency copyright and/or database right 2015. Weitere Gebiete: SRTM und GMTED2010 mit Dank an den U.S. Geological Survey, ETOPO1 von NOAA.</li>
       <li>Flugplätze: <a href="https://ourairports.com/data/" target="_blank" rel="noopener">OurAirports</a> (gemeinfrei), Europa, Stand 30.12.2026. Von Freiwilligen gepflegt, kann Lücken und Fehler haben.</li>
       <li>Karten: OpenStreetMap, OpenTopoMap (CC-BY-SA), Satellitenbilder von Esri. Kartentechnik: Leaflet.</li>
     </ul>

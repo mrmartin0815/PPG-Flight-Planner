@@ -95,7 +95,7 @@ test('Höhenvergleich: schnellste und ruhigste Höhe', () => {
   assert.ok(r.calmest.agl >= 700);
   // Thermik bis 500 m macht die Luft darunter unruhig
   const calm = { ground: 0, gust: null, surface: null, levels: [{ z: 0, u: 0, v: 0 }, { z: 2000, u: 0, v: 0 }] };
-  assert.equal(L.compareHeights({ pts, profile: calm, startElev: 0, airspeed: 40, thermal: { blh: 500, w: 2 } }).calmest.agl, 500);
+  assert.equal(L.compareHeights({ pts, profile: calm, startElev: 0, airspeed: 40, thermal: { blh: 500, top: 500, w: 2 } }).calmest.agl, 500);
 });
 
 test('Thermik nur bei Wärmefluss nach oben', () => {
@@ -156,9 +156,9 @@ test('Vorschläge nur über der Geländegrenze und mit sicherem Wind', () => {
 });
 
 test('Thermik begrenzt das Urteil nach unten', () => {
-  assert.equal(L.calmLevel(9.6, { w: 1.2, blh: 800 }, 300), 1);
-  assert.equal(L.calmLevel(5, { w: 2.1, blh: 800 }, 300), 2);
-  assert.equal(L.calmLevel(5, { w: 2.1, blh: 800 }, 900), 0);
+  assert.equal(L.calmLevel(9.6, { w: 1.2, top: 800 }, 300), 1);
+  assert.equal(L.calmLevel(5, { w: 2.1, top: 800 }, 300), 2);
+  assert.equal(L.calmLevel(5, { w: 2.1, top: 800 }, 900), 0);
 });
 
 test('Böen: höherer der beiden Stundenwerte', () => {
@@ -194,4 +194,13 @@ test('Höhenprofil verdichten behält Anfang, Ende und höchsten Punkt', () => {
   assert.equal(p[0].at, 0); assert.equal(p[p.length - 1].at, 999 * 50);
   assert.equal(Math.max(...p.map(x => x.elev)), 900);
   assert.equal(L.peaks(s.slice(0, 10), 300).length, 10);
+});
+
+test('Thermik zählt über Meer, Meerestiefen als Meereshöhe', () => {
+  const fc = { elevation: 750, hourly: { time: [t0], boundary_layer_height: [600], sensible_heat_flux: [200], latent_heat_flux: [0], temperature_2m: [15] } };
+  const th = L.thermalAt(fc, t0 * 1000);
+  assert.equal(th.top, 1350);
+  assert.equal(L.calmLevel(5, th, 964) > 0, true);
+  assert.equal(L.surfaceHeight(-18), 0);
+  assert.equal(L.surfaceHeight(-4), -4);
 });

@@ -16,7 +16,7 @@
     ecmwf_ifs025: { name: 'ECMWF IFS', note: 'Europäisches Globalmodell, gröber und mit weniger Höhenstufen, 7 Tage.' },
     meteofrance_seamless: { name: 'Météo-France AROME/ARPEGE', note: 'Fein um Frankreich, reicht nur etwa 4 Tage.' },
     gfs_seamless: { name: 'NOAA GFS', note: 'US-Globalmodell, in Europa gröber, 7 Tage.' },
-    ukmo_seamless: { name: 'UK Met Office', note: 'Globalmodell, fein um Großbritannien, 7 Tage.' }
+    ukmo_seamless: { name: 'UK Met Office', note: 'Globalmodell, fein um Großbritannien, 7 Tage. Ab dem dritten Tag weniger Höhenstufen.' }
   };
 
   async function json(url) {
@@ -44,17 +44,19 @@
     return value;
   }
 
-  // Wind vom gewählten Modell; die Werte für die Thermik liefert nur GFS vollständig
-  const weather = (p, model) => cached(`w${model},${p.lat.toFixed(2)},${p.lon.toFixed(2)}`, 30 * 60e3, async () => {
+  // Wind vom gewählten Modell; die Werte für die Thermik liefert nur GFS vollständig.
+  // Beide werden getrennt gemerkt, damit eine gescheiterte Thermikabfrage neu versucht wird.
+  async function weather(p, model) {
+    const at = `${p.lat.toFixed(2)},${p.lon.toFixed(2)}`;
     const [wind, thermal] = await Promise.all([
-      json(forecastUrl(p, model, WIND)),
-      json(forecastUrl(p, 'gfs_seamless', THERMAL)).catch(() => null)
+      cached(`w${model},${at}`, 30 * 60e3, async () => ({ data: await json(forecastUrl(p, model, WIND)), loaded: Date.now() })),
+      cached(`t${at}`, 30 * 60e3, () => json(forecastUrl(p, 'gfs_seamless', THERMAL))).catch(() => null)
     ]);
-    return { wind, thermal, loaded: Date.now() };
-  });
+    return { wind: wind.data, thermal, loaded: wind.loaded };
+  }
 
   // Bodenwind und Böen am Startplatz
-  const surface = (p, model) => cached(`s${model},${p.lat.toFixed(2)},${p.lon.toFixed(2)}`, 30 * 60e3,
+  const surface = (p, model) => cached(`s${model},${p.lat.toFixed(3)},${p.lon.toFixed(3)}`, 30 * 60e3,
     () => json(forecastUrl(p, model, ['wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m'])));
 
   // Geländehöhen aus den freien "Terrain Tiles" bei AWS: Bildkacheln, deren Farben die Höhe enthalten.
@@ -75,7 +77,7 @@
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
       ctx.drawImage(image, 0, 0);
       const rgba = ctx.getImageData(0, 0, 256, 256).data, heights = new Int16Array(65536);
-      for (let i = 0; i < 65536; i++) heights[i] = Math.round(Logic.terrarium(rgba[4 * i], rgba[4 * i + 1], rgba[4 * i + 2]));
+      for (let i = 0; i < 65536; i++) heights[i] = Math.round(Logic.surfaceHeight(Logic.terrarium(rgba[4 * i], rgba[4 * i + 1], rgba[4 * i + 2])));
       return heights;
     } finally { clearTimeout(timer); }
   }

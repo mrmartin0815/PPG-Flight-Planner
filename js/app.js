@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.23'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
+  const VERSION = '1.24'; // bei jeder Veröffentlichung zusammen mit NAME in sw.js erhöhen
   const $ = s => document.querySelector(s);
   const store = Data.store;
 
@@ -437,7 +437,7 @@
     resetGround();
     if (!all.length) { wx = null; wxState = 'idle'; wxKey = ''; startWx = null; startKey = ''; return; }
     const c = Logic.center(all), key = model + ',' + c.lat.toFixed(2) + ',' + c.lon.toFixed(2);
-    if (key !== wxKey || wxState === 'error' || Date.now() - wxAt > 30 * 60e3) {
+    if (key !== wxKey || wxState === 'error' || (wx && !wx.thermal) || Date.now() - wxAt > 30 * 60e3) {
       wxKey = key;
       wxState = 'loading';
       wx = null;
@@ -449,16 +449,25 @@
         wxState = 'error'; wxError = Logic.loadError(e, navigator.onLine); render();
       });
     }
-    const here = model + ',' + all[0].lat.toFixed(2) + ',' + all[0].lon.toFixed(2);
+    const here = model + ',' + all[0].lat.toFixed(3) + ',' + all[0].lon.toFixed(3);
     if (here !== startKey) { startKey = here; startWx = null; }
-    Data.surface(all[0], model).then(f => { if (here === startKey) { startWx = f; render(); } }, () => { });
-    // Alle 50 m ein Punkt: Die Kacheln kosten je Punkt nichts
-    const samples = useTerrain ? Logic.samplePath(all, 6000, 50) : [];
+    const atStart = Data.surface(all[0], model);
+    atStart.then(f => { if (here === startKey) { startWx = f; render(); } }, () => { });
     try {
-      const hs = await Data.elevations([all[0], ...samples]);
-      if (seq !== routeSeq) return;
-      startElev = hs[0];
-      terrain = useTerrain ? samples.map((s, i) => ({ ...s, elev: hs[i + 1] })) : null;
+      if (useTerrain) {
+        // Alle 50 m ein Punkt: Die Kacheln kosten je Punkt nichts
+        const samples = Logic.samplePath(all, 6000, 50);
+        const hs = await Data.elevations([all[0], ...samples]);
+        if (seq !== routeSeq) return;
+        startElev = hs[0];
+        terrain = samples.map((s, i) => ({ ...s, elev: hs[i + 1] }));
+      } else {
+        // Nur der Abflugort: Open-Meteo liefert seine Höhe mit dem Bodenwind gleich mit
+        const f = await atStart;
+        if (seq !== routeSeq) return;
+        if (typeof f.elevation !== 'number') throw new Error('keine Höhe');
+        startElev = Math.round(f.elevation);
+      }
       groundState = 'ok';
     } catch {
       if (seq !== routeSeq) return;
@@ -703,7 +712,7 @@
     if (profile && base != null && Logic.windUnsure(profile, base + height)) add('warn', 'Wind in dieser Höhe unsicher: Die Mitte des Routengebiets liegt höher als deine Flughöhe.');
     if (route.start) {
       const s = sunAtStart(), dep = departure(), end = landing(all, fc, fo, w);
-      if (s.dawn != null && (dep < s.dawn || end > s.dusk)) add('bad', `Nacht: ${dep < s.dawn ? 'Abflug vor der Morgendämmerung' : `Landung etwa ${clock(end)}, nach der Abenddämmerung (${clock(s.dusk)})`}. Nachtflug ist mit Motorschirm verboten.`);
+      if (s.dawn != null && (dep < s.dawn || end > s.dusk)) add('bad', `Nacht: ${dep < s.dawn ? 'Abflug vor der Morgendämmerung' : `Landung etwa ${clock(end)}, nach der Abenddämmerung (${clock(s.dusk)})`}.`);
       else if (s.rise != null && (dep < s.rise || end > s.set)) add('warn', dep < s.rise ? `Abflug vor Sonnenaufgang (${clock(s.rise)}).` : `Landung etwa ${clock(end)}, nach Sonnenuntergang (${clock(s.set)}).`);
     }
     const g = startSurface(profile);
@@ -741,11 +750,14 @@
     const windText = x => `Wind ${Math.round(x.wind.speed)} km/h ${dirName(x.wind.dir)}`;
     if (top == null) box.append(el('p', { class: 'note warn' }, 'Keine Höhenvorschläge, solange das Gelände nicht geprüft ist.'));
     else if (r.rows.every(x => x.low)) box.append(el('p', { class: 'note bad' }, `Bis 1000 m über Start gibt es keine Höhe mit ${SUGGEST} m Abstand zum Gelände (höchster Punkt ${Math.round(top)} m AMSL). Deshalb kein Vorschlag.`));
-    else if (!r.calmest && !r.fastest) box.append(el('p', { class: 'note warn' }, 'Keine Höhe lässt sich vorschlagen: Die Route ist nicht fliegbar oder der Wind dort unsicher.'));
+    else if (has ? !r.fastest : thermal && !r.calmest) box.append(el('p', { class: 'note warn' }, has ? 'Kein Höhenvorschlag: Mit Trimmer langsam ist die Route in keiner dieser Höhen fliegbar, oder der Wind dort ist unsicher.' : 'Keine Höhe lässt sich vorschlagen: Der Wind dort ist unsicher.'));
+    // Ohne Thermikdaten wäre jedes "ruhig" geraten
+    if (!thermal) box.append(el('p', { class: 'note warn' }, 'Thermik nicht verfügbar: kein Vorschlag „Ruhigste Luft“. ',
+      el('button', { class: 'btn small', onclick: () => { loadEnvironment(); render(); } }, 'Erneut versuchen')));
     if (top != null && has && r.fastest) box.append(card('Kürzeste Flugzeit (Trimmer langsam)', r.fastest, `${dur(r.fastest.hours)}, ${windText(r.fastest)}`));
-    if (top != null && r.calmest) box.append(card('Ruhigste Luft (Beta, Schätzung)', r.calmest, `${CALM[r.calmest.calm]}, ${windText(r.calmest)}` + (has ? `, ${dur(r.calmest.hours)}` : '')));
+    if (top != null && thermal && r.calmest) box.append(card('Ruhigste Luft (Beta, Schätzung)', r.calmest, `${CALM[r.calmest.calm]}, ${windText(r.calmest)}` + (has ? `, ${dur(r.calmest.hours)}` : '')));
     box.append(el('p', { class: 'sub', style: 'margin:-2px 4px 10px' },
-      thermal && thermal.w > 0.5 ? `Thermik bis etwa ${Math.round(thermal.blh)} m über Grund (GFS). ` : '',
+      thermal && thermal.w > 0.5 ? `Thermik bis etwa ${Math.round(thermal.top)} m AMSL (GFS). ` : '',
       top == null ? '' : useTerrain ? `Vorschläge ab ${Math.ceil(floor)} m AMSL (${SUGGEST} m über dem höchsten Gelände der Route). `
         : `Vorschläge ab ${SUGGEST} m über dem Abflugort. Das Gelände entlang der Route ist nicht berücksichtigt. `,
       '„Ruhig“ ist eine Faustformel aus Windstärke, Windscherung, Bodenböen und Thermik.'));
@@ -756,7 +768,7 @@
         el('td', {}, x.agl + ' m'), el('td', {}, Math.round(x.amsl) + ' m'),
         el('td', {}, `${Math.round(x.wind.speed)} ${dirName(x.wind.dir)} `, arrow(x.wind.dir)),
         has ? el('td', {}, dur(x.hours)) : null,
-        el('td', {}, x.low ? el('span', { class: 'tag c2' }, 'zu tief') : x.unsure ? el('span', { class: 'tag c1' }, 'unsicher') : calmTag(x.calm))))));
+        el('td', {}, x.low ? el('span', { class: 'tag c2' }, 'zu tief') : x.unsure ? el('span', { class: 'tag c1' }, 'unsicher') : !thermal && x.calm === 0 ? '–' : calmTag(x.calm))))));
   }
 
   function fillWings() {
@@ -897,7 +909,7 @@
       modelNote,
       el('h3', {}, 'Gelände'),
       el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: useTerrain, onchange: e => { useTerrain = e.target.checked; store.set('terrain', useTerrain); update(); } }), 'Gelände entlang der Route laden'),
-      el('p', { class: 'sub' }, 'Aus: Es wird nur die Höhe des Abflugorts geladen. Höhenprofil, Geländeabstand und Geländewarnung entfallen.'),
+      el('p', { class: 'sub' }, 'Aus: Es wird nur die Höhe des Abflugorts geladen, von Open-Meteo zusammen mit dem Wind. Höhenprofil, Geländeabstand und Geländewarnung entfallen.'),
       el('h3', {}, 'Flugplätze auf der Karte'),
       Object.entries(TYPES).map(([k, label]) => el('label', { class: 'check' },
         el('input', { type: 'checkbox', checked: types.includes(k), onchange: e => { types = e.target.checked ? [...types, k] : types.filter(t => t !== k); store.set('types', types); drawFields(); } }), label)),

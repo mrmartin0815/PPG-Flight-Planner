@@ -71,6 +71,8 @@
   }
   // Höhe in Metern aus den Farbwerten im Format "terrarium"
   const terrarium = (r, g, b) => r * 256 + g + b / 256 - 32768;
+  // Die Kacheln enthalten auch Meerestiefen; geflogen wird über dem Wasser
+  const surfaceHeight = h => h < -10 ? 0 : h;
 
   // Warum die Abfrage gescheitert ist, in Worten; online = was der Browser über das Netz weiß
   function loadError(e, online) {
@@ -237,7 +239,8 @@
     const v = k => h[k] && h[k][best];
     const blh = v('boundary_layer_height');
     if (blh == null) return null;
-    return { blh, w: thermalStrength(v('sensible_heat_flux'), v('latent_heat_flux'), blh, v('temperature_2m')) };
+    // top = Obergrenze über Meer: die Thermikhöhe zählt über dem Modellboden am Abfragepunkt
+    return { blh, top: (fc.elevation || 0) + blh, w: thermalStrength(v('sensible_heat_flux'), v('latent_heat_flux'), blh, v('temperature_2m')) };
   }
 
   // Unruhe in einer Höhe: kleiner ist ruhiger. Faustformel aus Windstärke, Scherung, Böen und Thermik.
@@ -253,15 +256,15 @@
       gust = spread * Math.max(0, 1 - agl / 600); // Bodenböen wirken nach oben immer weniger
     }
     let therm = 0;
-    if (thermal && thermal.w > 0 && agl < thermal.blh) therm = 8 * thermal.w;
+    if (thermal && thermal.w > 0 && z < thermal.top) therm = 8 * thermal.w;
     return { score: 0.4 * here.speed + 1.5 * shear + 0.6 * gust + therm, shear, gust, therm, wind: here };
   }
 
   const calmClass = score => score < 10 ? 0 : score < 20 ? 1 : 2; // ruhig, mäßig, unruhig
 
   // Spürbare Thermik ist nie "ruhig": ab 1 m/s mindestens mäßig, ab 2 m/s unruhig
-  function calmLevel(score, thermal, agl) {
-    const floor = !thermal || agl >= thermal.blh ? 0 : thermal.w >= 2 ? 2 : thermal.w >= 1 ? 1 : 0;
+  function calmLevel(score, thermal, amsl) {
+    const floor = !thermal || amsl >= thermal.top ? 0 : thermal.w >= 2 ? 2 : thermal.w >= 1 ? 1 : 0;
     return Math.max(calmClass(score), floor);
   }
 
@@ -273,7 +276,7 @@
     for (let agl = min; agl <= max; agl += step) {
       const amsl = startElev + agl, r = roughness(profile, startElev, agl, thermal);
       rows.push({ agl, amsl, wind: r.wind, hours: pts.length > 1 ? flight(pts, airspeed, r.wind).hours : null, rough: r.score,
-        calm: calmLevel(r.score, thermal, agl), low: amsl < floor, unsure: windUnsure(profile, amsl) });
+        calm: calmLevel(r.score, thermal, amsl), low: amsl < floor, unsure: windUnsure(profile, amsl) });
     }
     const usable = rows.filter(r => !r.low && !r.unsure);
     const flyable = usable.filter(r => r.hours != null);
@@ -410,7 +413,7 @@
 
   const api = {
     distance, bearing, routePoints, legs, totalDistance, samplePath, center,
-    toVec, fromVec, profileAt, surfaceAt, windAt, windUnsure, PRESSURE, NEAR, tilePixel, terrarium, peaks, loadError, sunTimes, calmLevel,
+    toVec, fromVec, profileAt, surfaceAt, windAt, windUnsure, PRESSURE, NEAR, tilePixel, terrarium, surfaceHeight, peaks, loadError, sunTimes, calmLevel,
     groundSpeed, tailwind, flight, fuel, thermalStrength, thermalAt, roughness, calmClass, compareHeights,
     fold, parseCoords, searchFields, named, toXctsk, toGpx, toKml, toCup, cupAngle
   };
