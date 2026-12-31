@@ -260,3 +260,28 @@ test('„Ruhigste Luft“: kein Vorschlag bei starkem Wind, auch ohne Wegpunkte'
   const light = L.compareHeights({ ...opts, profile: profile(8) });
   assert.ok(light.calmest && light.noCalm === null);
 });
+
+test('Reichweite „nur hin“: die Linie umschließt genau alles, was in der Flugzeit erreichbar ist', () => {
+  const V = 40, T = 1.5;
+  const inside = (p, poly) => poly.reduce((odd, a, i) => {
+    const b = poly[(i + 1) % poly.length];
+    return (a[1] > p[1]) !== (b[1] > p[1]) && p[0] < a[0] + (p[1] - a[1]) / (b[1] - a[1]) * (b[0] - a[0]) ? !odd : odd;
+  }, false);
+  // kleinster Überschuss an Eigenweg, um den Punkt bis zur Zeit T zu erreichen (≤ 0: erreichbar)
+  const miss = (p, w) => Math.min(...Array.from({ length: 2001 }, (_, i) => i / 2000 * T).map(t => Math.hypot(p[0] - w.u * t, p[1] - w.v * t) - V * t));
+  for (const speed of [0, 20, 38, 40, 42, 58, 120]) {
+    for (const dir of [270, 33, 180]) {
+      const wind = { speed, dir }, w = L.toVec(speed, dir);
+      const r = L.range(V, wind, T, false);
+      for (const p of r.points) assert.ok(miss(p, w) < 0.1, `Rand nicht erreichbar bei ${speed}/${dir}: ${p}`);
+      // Stichproben: zu verschiedenen Zeiten in alle Richtungen geflogen, muss innerhalb liegen
+      for (let t = 0.1; t <= T; t += 0.2) {
+        for (let b = 0; b < 6.28; b += 0.3) {
+          const p = [w.u * t + 0.97 * V * t * Math.cos(b), w.v * t + 0.97 * V * t * Math.sin(b)];
+          assert.ok(inside(p, r.points), `erreichbar, aber außerhalb bei ${speed}/${dir}, t=${t}`);
+        }
+      }
+      near(Math.max(...r.points.map(p => Math.hypot(...p))), r.max, 0.3);
+    }
+  }
+});

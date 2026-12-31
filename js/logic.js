@@ -319,7 +319,7 @@
   }
 
   // Reichweite um den Start: hours = Flugzeit ohne Reserve. back = hin und zurück, sonst nur hin.
-  // points: [Osten, Norden] in km vom Start je Richtung; min/max: kleinster und größter Abstand vom Start;
+  // points: Rand der Fläche, [Osten, Norden] in km vom Start; min/max: kleinster und größter Abstand vom Start;
   // around: in jede Richtung erreichbar (bei „nur hin“ liegt der Start sonst außerhalb der Linie)
   function range(airspeed, wind, hours, back) {
     if (!(hours > 0) || !(airspeed > 0)) return null;
@@ -333,7 +333,21 @@
         points.push([d * sin, d * cos]);
       } else points.push([hours * (airspeed * sin + w.u), hours * (airspeed * cos + w.v)]);
     }
-    const far = points.map(p => Math.hypot(p[0], p[1])), speed = wind ? wind.speed : 0;
+    const speed = wind ? wind.speed : 0;
+    // „Nur hin“: Man kann jederzeit vorher landen, erreichbar sind also alle Kreise bis zur vollen Flugzeit.
+    // Weht es stärker als man fliegt, liegt der Start außerhalb des letzten Kreises: Dann reicht die Fläche
+    // vom Start entlang zweier Tangenten bis um diesen Kreis herum.
+    if (!back && speed > airspeed) {
+      const radius = airspeed * hours, to = Math.atan2(w.v, w.u), half = Math.PI - Math.acos(airspeed / speed);
+      const steps = Math.ceil(half / (5 * RAD)) * 2;
+      points.length = 0;
+      points.push([0, 0]);
+      for (let i = 0; i <= steps; i++) {
+        const a = to - half + 2 * half * i / steps;
+        points.push([hours * w.u + radius * Math.cos(a), hours * w.v + radius * Math.sin(a)]);
+      }
+    }
+    const far = points.map(p => Math.hypot(p[0], p[1]));
     // bei „nur hin“ aus der Formel, damit der Wert nicht von den Stützpunkten abhängt
     const min = back ? Math.min(...far) : hours * Math.max(0, airspeed - speed);
     const max = back ? Math.max(...far) : hours * (airspeed + speed);
